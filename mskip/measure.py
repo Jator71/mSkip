@@ -10,7 +10,8 @@ from .lessons import Recording
 
 
 def folder(data: Path, recording: Recording) -> Path:
-    return data / "measurements" / str(recording.id)
+    # Another server's recordings may have the same IDs one day.
+    return data / "measurements" / f"mhub-{recording.id}"
 
 
 def waiting(data: Path, recordings: list[Recording]) -> list[Recording]:

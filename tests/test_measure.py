@@ -43,6 +43,6 @@ class Measure(unittest.TestCase):
         self.assertEqual((failed, seen), (1, ["2", "1"]))
         self.assertIn("ValueError: no picture", said)
         self.assertIn("1 recordings aren't where mHub has them", said)
-        self.assertEqual([p.name for p in (self.data / "measurements").iterdir()], ["1"], "nothing half done stays")
+        self.assertEqual([p.name for p in (self.data / "measurements").iterdir()], ["mhub-1"], "nothing half done stays")
         self.assertEqual(self.run_all(recordings, program)[0], 0)
         self.assertEqual(seen, ["2", "1", "2"])

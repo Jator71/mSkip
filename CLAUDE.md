@@ -9,13 +9,14 @@ mSkip will be the commercial scanner for mHub (part of the mSuite apps), one tha
 - The detection, learning, admin page and labels wait until Jay has approved the plan (2026-12-27). What is here only prepares that.
 - Lessons come from mHub's corrections. What the owner marks counts as a commercial, also studio segments in sports and leftovers of the shows before and after.
 - A new version is only used if it scores better on corrected recordings it hasn't learned from.
+- A later release also scans the recordings of Channels DVR, Jellyfin and Emby, also without mHub (Jay, 2026-12-27). So mHub is one source of recordings among others: only `mhub-export.js` and `lessons.py` may know it.
 - mSkip only reads recordings and mHub's database.
 
 ## Map
 - `mskip/breaks.py`: calculating with breaks. `compare` has to count like `compare` in mHub's `src/learning.ts`.
 - `mskip/mhub-export.js`: runs inside mHub's container, because reading its database from outside while it runs is fragile, and because only the needed columns get out. It depends on mHub's tables `recordings`, `detections` and `shells`.
 - `mskip/lessons.py`: the lessons in the data folder. `mskip/score.py`: the score, and simple rules to combine programs, which mSkip has to beat.
-- `mskip/measure.py`, `mskip/firstpass.py`: pycommflag's first pass, kept in `measurements/<recording>`: `features.json.gz` (every frame) and `chances.json` (every second). `raw_predict` changes the volumes in the features it gets, and `post_predict` has to get those, as in pycommflag's own `predict`.
+- `mskip/measure.py`, `mskip/firstpass.py`: pycommflag's first pass, kept in `measurements/mhub-<recording>`: `features.json.gz` (every frame) and `chances.json` (every second). `raw_predict` changes the volumes in the features it gets, and `post_predict` has to get those, as in pycommflag's own `predict`.
 
 ## Checking
 `python -m unittest` needs only Python 3.13 and Node 24. The versions in `requirements.txt` are tested together: av 19 breaks pycommflag 517efbb. CI builds the image and runs the first pass in it on a generated video, which shows that it works, not that it finds anything.

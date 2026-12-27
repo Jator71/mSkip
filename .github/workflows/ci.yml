@@ -33,8 +33,8 @@ jobs:
           docker run --rm --network none -v "$PWD/recordings:/recordings:ro" -v "$PWD/data:/data" --entrypoint pycommflag mskip:ci -f /recordings/show.ts --no-log --no-download -q -o edl --output-dir /data --output-name own
           python3 - <<'CHECK'
           import gzip, json
-          answer = json.load(open("data/measurements/1/chances.json"))
-          features = json.load(gzip.open("data/measurements/1/features.json.gz"))
+          answer = json.load(open("data/measurements/mhub-1/chances.json"))
+          features = json.load(gzip.open("data/measurements/mhub-1/features.json.gz"))
           own = [[float(x) for x in line.split()[:2]] for line in open("data/own.edl") if line.split()[2:] == ["3"]]
           assert len(answer["chances"]) == len(answer["times"]) > 280, len(answer["chances"])
           assert len(features["frames"]) > 8900
