@@ -2,10 +2,11 @@
 
 mSkip will find the commercials in recordings made by [mHub](https://github.com/Jator71/mHub), and learn from the ones you correct. It is part of the mSuite apps.
 
-**It doesn't find commercials by itself yet.** What is here is the groundwork:
+**It isn't used for skipping yet.** So far it only shows how well it would do:
 
 - **Lessons:** it reads from mHub which recordings you corrected, and what each program had found in them.
-- **Score:** it compares every program, and simple ways to combine them, with your corrections. A later version of mSkip has to beat these.
+- **Score:** it compares every program, and simple ways to combine them, with your corrections. mSkip has to beat these.
+- **Finding:** it marks where two of the three programs agree, and what is outside the guide times. From your corrections it learns how long after those times shows really start and end, and in the score it is tested only on shows it hasn't learned from. For long events, which often run over, a guide time only counts when a program saw a break there.
 - **Measurements:** it measures picture and sound once per recording with [pycommflag](https://github.com/b-pass/pycommflag) and keeps the result, so new ideas can be tried in seconds, also after the recording is deleted.
 
 mSkip only reads your recordings and mHub's database, and changes nothing in mHub.

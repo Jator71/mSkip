@@ -1,11 +1,11 @@
 """How far each program is from the corrections, and how simple ways to combine them would have done."""
 from collections.abc import Callable
 
-from .breaks import Break, agreed, compare, tidy, total
+from .breaks import Break, agreed, compare, tidy
+from .find import EDGE
 from .lessons import Recording
 
 NAMES = {"pycommflag": "pycommflag", "livetv": "LiveTV Ad Detector", "comskip": "Comskip"}
-EDGE = 5.0  # a break this close to the start or end of the recording reaches it
 
 
 def _agreed(recording: Recording, least: int) -> list[Break]:
@@ -46,24 +46,39 @@ def _table(head: list[str], rows: list[list[str]]) -> str:
     return "\n".join("  ".join(cell.rjust(width) if i else cell.ljust(width) for i, (cell, width) in enumerate(zip(line, widths))).rstrip() for line in lines)
 
 
-def report(recordings: list[Recording], unclear: set[int]) -> str:
+MSKIP = "mSkip, on shows it hadn't seen"
+
+
+def usable(recordings: list[Recording], unclear: set[int]) -> list[Recording]:
+    """Those that can teach and test: corrected without doubt, and every program has looked at them."""
+    return [r for r in recordings if r.right is not None and r.id not in unclear and all(program in r.found for program in NAMES)]
+
+
+def report(recordings: list[Recording], unclear: set[int], mskip: dict[int, list[Break]] | None = None) -> str:
+    """`mskip` is what mSkip found, by recording: for all usable ones, or empty when there are too few lessons."""
     corrected = [r for r in recordings if r.right is not None]
     if not corrected:
         return "Nobody has corrected a recording yet, so there is nothing to compare with."
     out: list[str] = []
-    sums = {name: [0.0, 0.0, 0.0] for name in RULES}
+    rules = {**RULES, **({MSKIP: lambda r: mskip[r.id]} if mskip else {})}
+    good = {r.id for r in usable(recordings, unclear)}
+    sums = {name: [0.0, 0.0, 0.0] for name in rules}
     best, counted = 0.0, 0
     for r in corrected:
         results = {program: compare(breaks, r.right) for program, breaks in r.found.items()}
         lacking = [name for program, name in NAMES.items() if program not in results]
         why = "left out as unclear" if r.id in unclear else f"left out, no answer from {' and '.join(lacking)}" if lacking else ""
-        rows = [[NAMES.get(program, program), clock(missed), clock(wrong), clock(missed + wrong)] for program, (missed, wrong) in results.items()]
+        shown = {NAMES.get(program, program): result for program, result in results.items()}
+        if r.id in good:
+            # What the guide times change, which only helps when the show kept to them.
+            shown |= {name: compare(rules[name](r), r.right) for name in ("Two of the three", "Two of the three + guide times", MSKIP) if name in rules}
+        rows = [[name, clock(missed), clock(wrong), clock(missed + wrong)] for name, (missed, wrong) in shown.items()]
         out.append(f"{r.id}: {r.title}, {r.channel}{f' ({why})' if why else ''}\n{_table(['', 'Missed', 'Wrong', 'Total'], rows)}")
-        if why:
+        if r.id not in good:
             continue
         counted += 1
         best += min(sum(results[program]) for program in NAMES)
-        for name, rule in RULES.items():
+        for name, rule in rules.items():
             found = rule(r)
             sums[name] = [a + b for a, b in zip(sums[name], [*compare(found, r.right), missed_at_edges(found, r.right, r.length)])]
     if counted:

@@ -13,7 +13,8 @@ const recordings = rows.map((r) => {
   const found = {};
   // The first answer counts. A program that learns may look again after the correction, when it already knows the result.
   for (const { program, ads } of answers.all(r.id)) found[program] ??= JSON.parse(ads);
-  if (r.ads_state === "done") found[r.ads_from || "unknown"] ??= JSON.parse(r.ads);
+  // Deleting a recording clears its state in mHub, but what was found stays.
+  if (r.ads_state === "done" || (r.status === "deleted" && r.ads_from && !r.ads_problem)) found[r.ads_from || "unknown"] ??= JSON.parse(r.ads);
   // The order mHub's comparison uses: corrections on LiveTV Ad Detector's page are to the frame.
   const right = r.ads_checked ?? r.ads_own;
   return {

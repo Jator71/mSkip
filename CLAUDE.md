@@ -6,7 +6,7 @@ mSkip will be the commercial scanner for mHub (part of the mSuite apps), one tha
 
 ## Decisions
 - Own code, not a fork. pycommflag (MIT) is used as it is, at one exact version, through the functions in `mskip/firstpass.py`. Ideas and code of LiveTV Ad Detector may be reused (Unlicense).
-- The detection, learning, admin page and labels wait until Jay has approved the plan (2026-12-27). What is here only prepares that.
+- Jay approved the finding part, with guide times "when it's appropriate" (2026-12-27): only where they fit, so not blindly when a show ran over. What it finds is only in mSkip's own score. Showing it in mHub, the correcting page, profiles per channel and the admin page wait for Jay's go-ahead.
 - Lessons come from mHub's corrections. What the owner marks counts as a commercial, also studio segments in sports and leftovers of the shows before and after.
 - A new version is only used if it scores better on corrected recordings it hasn't learned from.
 - A later release also scans the recordings of Channels DVR, Jellyfin and Emby, also without mHub (Jay, 2026-12-27). So mHub is one source of recordings among others: only `mhub-export.js` and `lessons.py` may know it.
@@ -16,6 +16,7 @@ mSkip will be the commercial scanner for mHub (part of the mSuite apps), one tha
 - `mskip/breaks.py`: calculating with breaks. `compare` has to count like `compare` in mHub's `src/learning.ts`.
 - `mskip/mhub-export.js`: runs inside mHub's container, because reading its database from outside while it runs is fragile, and because only the needed columns get out. It depends on mHub's tables `recordings`, `detections` and `shells`.
 - `mskip/lessons.py`: the lessons in the data folder. `mskip/score.py`: the score, and simple rules to combine programs, which mSkip has to beat.
+- `mskip/find.py`: finds the breaks. What it learns comes from the lessons each time and is never saved in this repository. `held_out` tests it by leaving out every recording with the same title. There are few recordings to learn from, so prefer simple rules with a reason: a logistic model over every second did worse. The rules for long breaks and long events were made after looking at a single game, so only new recordings can prove them.
 - `mskip/measure.py`, `mskip/firstpass.py`: pycommflag's first pass, kept in `measurements/mhub-<recording>`: `features.json.gz` (every frame) and `chances.json` (every second). `raw_predict` changes the volumes in the features it gets, and `post_predict` has to get those, as in pycommflag's own `predict`.
 
 ## Checking
