@@ -6,7 +6,7 @@ mSkip will find the commercials in recordings made by [mHub](https://github.com/
 
 - **Lessons:** it reads from mHub which recordings you corrected, and what each program had found in them.
 - **Score:** it compares every program, and simple ways to combine them, with your corrections. mSkip has to beat these.
-- **Finding:** it weighs what the programs say with the guide times, and learns from your corrections how far to trust each. In the score it is tested only on shows it hasn't learned from. The guide times count for less when no program saw a break near them, because the show may have run over.
+- **Finding:** it marks where two of the three programs agree, and what is outside the guide times. From your corrections it learns how long after those times shows really start and end, and in the score it is tested only on shows it hasn't learned from. For long events, which often run over, a guide time only counts when a program saw a break there.
 - **Measurements:** it measures picture and sound once per recording with [pycommflag](https://github.com/b-pass/pycommflag) and keeps the result, so new ideas can be tried in seconds, also after the recording is deleted.
 
 mSkip only reads your recordings and mHub's database, and changes nothing in mHub.

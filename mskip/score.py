@@ -1,11 +1,11 @@
 """How far each program is from the corrections, and how simple ways to combine them would have done."""
 from collections.abc import Callable
 
-from .breaks import Break, agreed, compare, tidy, total
+from .breaks import Break, agreed, compare, tidy
+from .find import EDGE
 from .lessons import Recording
 
 NAMES = {"pycommflag": "pycommflag", "livetv": "LiveTV Ad Detector", "comskip": "Comskip"}
-EDGE = 5.0  # a break this close to the start or end of the recording reaches it
 
 
 def _agreed(recording: Recording, least: int) -> list[Break]:

@@ -16,7 +16,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: pip install "$(grep ^numpy== requirements.txt)"
       - run: python -m unittest discover -s tests -t .
   image:
     runs-on: ubuntu-latest
