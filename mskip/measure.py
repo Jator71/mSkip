@@ -1,8 +1,10 @@
 """Measures recordings once and keeps that, because it takes longest and the recordings may be deleted later."""
+import json
 import shutil
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -17,26 +19,46 @@ def folder(data: Path, recording: Recording) -> Path:
     return data / "measurements" / f"mhub-{recording.id}"
 
 
+def measured(data: Path, recording: Recording) -> dict | None:
+    """What is kept of a recording, if it is of this one: after mHub starts over, its IDs belong to other recordings."""
+    try:
+        kept = json.loads((folder(data, recording) / CHANCES).read_text())
+    except FileNotFoundError:
+        return None
+    # A converted recording keeps its name and its times, but it may be in another folder or format by then.
+    return kept if Path(kept["file"]).stem == Path(recording.file).stem else None
+
+
 def waiting(data: Path, recordings: list[Recording]) -> list[Recording]:
     """What isn't measured yet and still has its file: corrected ones first, because only they can teach or test."""
-    left = [r for r in recordings if not r.deleted and not (folder(data, r) / CHANCES).exists() and Path(r.file).is_file()]
+    left = [r for r in recordings if not r.deleted and Path(r.file).is_file() and measured(data, r) is None]
     return sorted(left, key=lambda r: r.right is None)
 
 
-def measure(data: Path, recording: Recording) -> str | None:
-    """What went wrong, or None. In a folder of its own first, so whatever stops it, no half measurement counts as done."""
+def measure(data: Path, recording: Recording, by: str = "", started: Callable[[subprocess.Popen], None] = lambda _: None) -> str | None:
+    """
+    What went wrong, or None. In a folder of its own first, so whatever stops it, no half measurement counts as done.
+
+    The service and the command may run side by side, and `by` keeps their folders apart. `started` gets the program, to stop it.
+    """
     done = folder(data, recording)
-    part = done.with_name(f"{done.name}.part")
+    part = done.with_name(f"{done.name}{by}.part")
     shutil.rmtree(part, ignore_errors=True)
     part.mkdir(parents=True)
-    ran = subprocess.run([sys.executable, "-m", "mskip.firstpass", recording.file, str(part)], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    ran = subprocess.Popen([sys.executable, "-m", "mskip.firstpass", recording.file, str(part)], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    started(ran)
+    said, _ = ran.communicate()
     if ran.returncode != 0:
         shutil.rmtree(part, ignore_errors=True)
         if ran.returncode == -9:
             return "it was stopped from outside, most likely because the memory ran out. Try fewer at once"
-        last = [line for line in ran.stdout.splitlines() if line.strip()][-1:] or [f"it stopped with code {ran.returncode}"]
+        last = [line for line in said.splitlines() if line.strip()][-1:] or [f"it stopped with code {ran.returncode}"]
         return last[0].strip()[:300]
-    part.rename(done)
+    if measured(data, recording) is not None:
+        shutil.rmtree(part)  # the other one was faster
+    else:
+        shutil.rmtree(done, ignore_errors=True)
+        part.rename(done)
     return None
 
 

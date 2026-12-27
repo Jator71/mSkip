@@ -2,14 +2,14 @@
 
 mSkip will find the commercials in recordings made by [mHub](https://github.com/Jator71/mHub), and learn from the ones you correct. It is part of the mSuite apps.
 
-**It isn't used for skipping yet.** So far it only shows how well it would do:
+**It isn't used for skipping yet.** mHub shows what it finds beside the other programs, only to compare them:
 
 - **Lessons:** it reads from mHub which recordings you corrected, and what each program had found in them.
 - **Score:** it compares every program, and simple ways to combine them, with your corrections. mSkip has to beat these.
 - **Finding:** it marks what pycommflag found, and what is outside the guide times. The other two programs only count where a break reaches the longest that pycommflag allows, to see how far it goes on. From your corrections it learns how long after those times shows really start and end, and in the score it is tested only on shows it hasn't learned from. For long events, which often run over, a guide time only counts when a program saw a break there.
 - **Measurements:** it measures picture and sound once per recording with [pycommflag](https://github.com/b-pass/pycommflag) and keeps the result, so new ideas can be tried in seconds, also after the recording is deleted.
 
-mSkip only reads your recordings and mHub's database, and changes nothing in mHub.
+mSkip only reads your recordings, and changes nothing in mHub.
 
 ## Your recordings stay private
 
@@ -17,7 +17,7 @@ Lessons and measurements come from your recordings, so they stay in mSkip's data
 
 ## Setting it up
 
-You need Docker on the server that runs mHub 0.25.0 or later. The examples keep mSkip's data in `/opt/docker/mSkip/data`.
+You need Docker on the server that runs mHub 0.29.0 or later. The examples keep mSkip's data in `/opt/docker/mSkip/data`.
 
 1. Build the image. It takes a few minutes and 2 to 3 GB.
 
@@ -25,19 +25,31 @@ You need Docker on the server that runs mHub 0.25.0 or later. The examples keep 
    docker build -t mskip https://github.com/Jator71/mSkip.git
    ```
 
-2. Read the lessons from mHub, whose container is called `mhub` here. Do this again whenever you have corrected more recordings.
+2. Start it from a stack, [docker/stack.yml](docker/stack.yml). Give it the same recording folders as mHub, under the same names.
+
+3. In mHub, under **Settings > Commercials**, tick **Also send recordings to mSkip** and click **Save**. mHub checks right away whether it answers. **Library > Settings > Ad detector** then shows mSkip beside the other programs, and older recordings can be sent from there.
+
+To update it, build the image again and update the stack.
+
+mHub sends each recording when it has finished, one after the other. mSkip measures it, which takes about as long as pycommflag does, and then gets your corrections and what the other programs found by then. It doesn't wait for one that hasn't answered: then it finds the breaks without it. Of pycommflag it needs no answer, because it measures that itself.
+
+## Trying things by hand
+
+These commands aren't needed for mHub. They work with the same data, also while the service runs.
+
+1. Read the lessons from mHub. mHub also sends them along whenever it asks the service about a recording, so you only need this to score what you corrected since. mHub's container is called `mhub` here.
 
    ```
    docker run --rm mskip export-script | docker exec -i mhub node - | docker run --rm -i -v /opt/docker/mSkip/data:/data mskip save-lessons
    ```
 
-3. See the score.
+2. See the score.
 
    ```
    docker run --rm -v /opt/docker/mSkip/data:/data mskip score
    ```
 
-4. Measure the recordings, corrected ones first. This runs in the background and takes about as long as pycommflag does: from minutes to more than an hour for each. Give it the same recording folders as mHub, under the same names. `docker logs -f mskip-measure` shows how far it is, and you can stop it at any time: the next time it goes on with what is missing. Only what was being measured starts over.
+3. Measure many recordings at once, corrected ones first. This runs in the background and takes about as long as pycommflag does: from minutes to more than an hour for each. Give it the same recording folders as mHub, under the same names. `docker logs -f mskip-measure` shows how far it is, and you can stop it at any time: the next time it goes on with what is missing. Only what was being measured starts over.
 
    ```
    docker run -d --rm --name mskip-measure --cpus 8 --cpu-shares 128 --memory 10g -v /opt/docker/mSkip/data:/data -v /opt/docker/mHub/recordings:/recordings:ro mskip measure --at-once 2

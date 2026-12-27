@@ -69,6 +69,11 @@ def load(data: Path) -> list[Recording]:
     return read(path(data).read_text())
 
 
+def corrected(recordings: list[Recording], unclear: set[int]) -> list[Recording]:
+    """Those that can teach: corrected, and without doubt."""
+    return [r for r in recordings if r.right is not None and r.id not in unclear]
+
+
 def unclear(data: Path) -> set[int]:
     """Recordings whose correction is doubtful, so they neither teach nor test: unclear.txt has an ID per line, and # starts a remark."""
     file = data / "unclear.txt"

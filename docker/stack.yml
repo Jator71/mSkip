@@ -1,0 +1,25 @@
+# mSkip for mHub: Portainer > Stacks > Add stack > Web editor. Build its image first; the README has the steps.
+services:
+  mskip:
+    image: mskip
+    pull_policy: never   # built on the server, not downloaded
+    container_name: mskip
+    command: serve
+    restart: unless-stopped
+    init: true
+    # Only this server can ask it, and mHub is on the host's network.
+    ports:
+      - "127.0.0.1:8767:8767"
+    # Its own data, and the folders mHub records to, by the names mHub uses. Those it only reads.
+    volumes:
+      - /opt/docker/mSkip/data:/data
+      - /opt/docker/mHub/recordings:/recordings:ro
+      # - /mnt/tv:/library/tv:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    # So it can't slow down mHub or live TV: 8 cores, only when they are free, and 6 GB.
+    cpus: 8
+    cpu_shares: 128
+    mem_limit: 6g
+    memswap_limit: 6g

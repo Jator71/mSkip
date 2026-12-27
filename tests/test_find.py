@@ -26,6 +26,11 @@ class Find(unittest.TestCase):
         found["pycommflag"] = [[600, 900]]
         self.assertEqual(find(show(guide=(0, 1920), **found), (0, 0)), [[600, 900]], "it ended by itself")
 
+    def test_without_the_other_programs(self):
+        alone = show(guide=(60, 12660), length=12900, pycommflag=[[600, 965], [12600, 12700]])
+        del alone.found["livetv"], alone.found["comskip"]
+        self.assertEqual(find(alone, (0, 0)), [[600, 965], [12600, 12900]])
+
     def test_a_long_event_may_run_over(self):
         event = dict(guide=(60, 12660), length=12900)
         self.assertEqual(find(show(**event), (0, 0)), MIDDLE)
@@ -40,6 +45,6 @@ class Find(unittest.TestCase):
         # The odd ones share a title. With them it would learn 50.
         odd = [show(id, title="Odd", right=[[0, 110], *MIDDLE]) for id in (1, 2, 3, 4)]
         others = [show(id, right=[[0, 70], *MIDDLE]) for id in (5, 6, 7)]
-        found = held_out([*odd, *others])
+        found = held_out([*odd, *others], [*odd, *others])
         self.assertEqual(found[1][0], [0, 70])
         self.assertIn(MSKIP, report([*odd, *others], set(), found))

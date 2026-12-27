@@ -3,7 +3,7 @@ from collections.abc import Callable
 
 from .breaks import Break, agreed, compare, tidy
 from .find import EDGE
-from .lessons import Recording
+from .lessons import Recording, corrected
 
 NAMES = {"pycommflag": "pycommflag", "livetv": "LiveTV Ad Detector", "comskip": "Comskip"}
 
@@ -51,20 +51,20 @@ MSKIP = "mSkip, on shows it hadn't seen"
 
 def usable(recordings: list[Recording], unclear: set[int]) -> list[Recording]:
     """Those that can teach and test: corrected without doubt, and every program has looked at them."""
-    return [r for r in recordings if r.right is not None and r.id not in unclear and all(program in r.found for program in NAMES)]
+    return [r for r in corrected(recordings, unclear) if all(program in r.found for program in NAMES)]
 
 
 def report(recordings: list[Recording], unclear: set[int], mskip: dict[int, list[Break]] | None = None) -> str:
     """`mskip` is what mSkip found, by recording: for all usable ones, or empty when there are too few lessons."""
-    corrected = [r for r in recordings if r.right is not None]
-    if not corrected:
+    judged = [r for r in recordings if r.right is not None]
+    if not judged:
         return "Nobody has corrected a recording yet, so there is nothing to compare with."
     out: list[str] = []
     rules = {**RULES, **({MSKIP: lambda r: mskip[r.id]} if mskip else {})}
     good = {r.id for r in usable(recordings, unclear)}
     sums = {name: [0.0, 0.0, 0.0] for name in rules}
     best, counted = 0.0, 0
-    for r in corrected:
+    for r in judged:
         results = {program: compare(breaks, r.right) for program, breaks in r.found.items()}
         lacking = [name for program, name in NAMES.items() if program not in results]
         why = "left out as unclear" if r.id in unclear else f"left out, no answer from {' and '.join(lacking)}" if lacking else ""
