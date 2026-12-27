@@ -3,7 +3,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import lessons, measure, score
+from . import find, lessons, measure, score
 
 
 def main() -> int:
@@ -21,7 +21,12 @@ def main() -> int:
         saved = lessons.save(data, sys.stdin.read())
         print(f"{len(saved)} recordings saved, {sum(r.right is not None for r in saved)} of them corrected")
     elif command == "score":
-        print(score.report(lessons.load(data), lessons.unclear(data)))
+        recordings, unclear = lessons.load(data), lessons.unclear(data)
+        good = score.usable(recordings, unclear)
+        chances = {r.id: find.chances(measure.folder(data, r), r) for r in good}
+        found = find.held_out([(r, find.evidence(r, chances[r.id])) for r in good])
+        print(score.report(recordings, unclear, found))
+        print(f"\n{sum(c is not None for c in chances.values())} of these {len(good)} are measured. mSkip uses pycommflag's breaks for the others.")
     elif command == "measure":
         return 1 if measure.measure_all(data, lessons.load(data)) else 0
     return 0
