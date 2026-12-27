@@ -12,8 +12,10 @@ def main() -> int:
     commands.add_parser("export-script", help="print the script that reads the lessons inside mHub's container")
     commands.add_parser("save-lessons", help="save what that script printed, from standard input")
     commands.add_parser("score", help="compare what each program found with the corrections")
-    commands.add_parser("measure", help="measure every recording that isn't measured yet, and keep the measurements")
-    command = parser.parse_args().command
+    measuring = commands.add_parser("measure", help="measure every recording that isn't measured yet, and keep the measurements")
+    measuring.add_argument("--at-once", type=int, choices=range(1, 17), default=measure.AT_ONCE, metavar="N", help="how many recordings at the same time, %(default)s if not given. Each needs about 5 GB of memory")
+    options = parser.parse_args()
+    command = options.command
     data = Path(os.environ.get("DATA_DIR", "/data"))
     if command == "export-script":
         print(Path(__file__).with_name("mhub-export.js").read_text(), end="")
@@ -24,7 +26,7 @@ def main() -> int:
         recordings, unclear = lessons.load(data), lessons.unclear(data)
         print(score.report(recordings, unclear, find.held_out(score.usable(recordings, unclear))))
     elif command == "measure":
-        return 1 if measure.measure_all(data, lessons.load(data)) else 0
+        return 1 if measure.measure_all(data, lessons.load(data), options.at_once) else 0
     return 0
 
 
