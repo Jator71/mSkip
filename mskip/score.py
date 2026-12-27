@@ -1,0 +1,73 @@
+"""How far each program is from the corrections, and how simple ways to combine them would have done."""
+from collections.abc import Callable
+
+from .breaks import Break, agreed, compare, tidy, total
+from .lessons import Recording
+
+NAMES = {"pycommflag": "pycommflag", "livetv": "LiveTV Ad Detector", "comskip": "Comskip"}
+EDGE = 5.0  # a break this close to the start or end of the recording reaches it
+
+
+def _agreed(recording: Recording, least: int) -> list[Break]:
+    return agreed([recording.found[program] for program in NAMES], least)
+
+
+def with_guide(recording: Recording, breaks: list[Break]) -> list[Break]:
+    """Adds what the guide says is another show, before and after this one."""
+    start, stop = recording.show
+    return tidy([*breaks, [0.0, start], [stop, recording.length]], recording.length)
+
+
+# Nothing here is learned, so these are fair on every recording. mSkip has to do better than the best of them.
+RULES: dict[str, Callable[[Recording], list[Break]]] = {
+    **{name: (lambda r, program=program: r.found[program]) for program, name in NAMES.items()},
+    "Any of the three": lambda r: _agreed(r, 1),
+    "Two of the three": lambda r: _agreed(r, 2),
+    "All of the three": lambda r: _agreed(r, 3),
+}
+RULES |= {f"{name} + guide times": (lambda r, rule=rule: with_guide(r, rule(r))) for name, rule in RULES.items()}
+
+
+def missed_at_edges(found: list[Break], right: list[Break], length: float) -> float:
+    """The part of what was missed that is in the breaks at the very start and end, mostly leftovers of other shows."""
+    edges = [b for b in right if b[0] <= EDGE or b[1] >= length - EDGE]
+    return compare(found, edges)[0]
+
+
+def clock(seconds: float) -> str:
+    minutes, rest = divmod(round(seconds), 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}:{minutes:02}:{rest:02}" if hours else f"{minutes}:{rest:02}"
+
+
+def _table(head: list[str], rows: list[list[str]]) -> str:
+    widths = [max(len(row[i]) for row in [head, *rows]) for i in range(len(head))]
+    lines = [head, ["-" * width for width in widths], *rows]
+    return "\n".join("  ".join(cell.rjust(width) if i else cell.ljust(width) for i, (cell, width) in enumerate(zip(line, widths))).rstrip() for line in lines)
+
+
+def report(recordings: list[Recording], unclear: set[int]) -> str:
+    corrected = [r for r in recordings if r.right is not None]
+    if not corrected:
+        return "Nobody has corrected a recording yet, so there is nothing to compare with."
+    out: list[str] = []
+    sums = {name: [0.0, 0.0, 0.0] for name in RULES}
+    best, counted = 0.0, 0
+    for r in corrected:
+        results = {program: compare(breaks, r.right) for program, breaks in r.found.items()}
+        lacking = [name for program, name in NAMES.items() if program not in results]
+        why = "left out as unclear" if r.id in unclear else f"left out, no answer from {' and '.join(lacking)}" if lacking else ""
+        rows = [[NAMES.get(program, program), clock(missed), clock(wrong), clock(missed + wrong)] for program, (missed, wrong) in results.items()]
+        out.append(f"{r.id}: {r.title}, {r.channel}{f' ({why})' if why else ''}\n{_table(['', 'Missed', 'Wrong', 'Total'], rows)}")
+        if why:
+            continue
+        counted += 1
+        best += min(sum(results[program]) for program in NAMES)
+        for name, rule in RULES.items():
+            found = rule(r)
+            sums[name] = [a + b for a, b in zip(sums[name], [*compare(found, r.right), missed_at_edges(found, r.right, r.length)])]
+    if counted:
+        rows = [[name, clock(missed), clock(edges), clock(wrong), clock(missed + wrong)] for name, (missed, wrong, edges) in sorted(sums.items(), key=lambda item: item[1][0] + item[1][1])]
+        rows.append(["The best program, picked per recording", "", "", "", clock(best)])
+        out.append(f"All {counted} together, the best first\n{_table(['', 'Missed', 'of it at start/end', 'Wrong', 'Total'], rows)}")
+    return "\n\n".join(out)

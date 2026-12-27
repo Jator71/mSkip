@@ -1,0 +1,10 @@
+__pycache__/
+# Lessons, measurements and recordings are private, and derived from broadcasts. They never go into this repository.
+/data/
+*.ts
+*.mkv
+*.mp4
+*.edl
+*.npz
+*.gz
+lessons*.json

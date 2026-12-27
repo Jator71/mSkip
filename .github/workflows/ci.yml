@@ -1,0 +1,42 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: python -m unittest discover -s tests -t .
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t mskip:ci .
+      # A generated video only shows that the first pass runs, and that its breaks are those of pycommflag's own command.
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends ffmpeg
+          mkdir -p data recordings
+          ffmpeg -v error -f lavfi -i testsrc2=s=640x360:r=30000/1001:d=300 -f lavfi -i sine=f=440:d=300 -c:v mpeg2video -b:v 2M -c:a ac3 -shortest recordings/show.ts
+          echo '{"format":1,"recordings":[{"id":1,"title":"Generated","channel":"Test","station":"","file":"/recordings/show.ts","deleted":false,"start":0,"stop":300000,"started_at":0,"length":300,"right":[],"found":{}}]}' \
+            | docker run --rm -i -v "$PWD/data:/data" mskip:ci save-lessons
+          docker run --rm --network none -v "$PWD/data:/data" -v "$PWD/recordings:/recordings:ro" mskip:ci measure
+          docker run --rm --network none -v "$PWD/recordings:/recordings:ro" -v "$PWD/data:/data" --entrypoint pycommflag mskip:ci -f /recordings/show.ts --no-log --no-download -q -o edl --output-dir /data --output-name own
+          python3 - <<'CHECK'
+          import gzip, json
+          answer = json.load(open("data/measurements/1/chances.json"))
+          features = json.load(gzip.open("data/measurements/1/features.json.gz"))
+          own = [[float(x) for x in line.split()[:2]] for line in open("data/own.edl") if line.split()[2:] == ["3"]]
+          assert len(answer["chances"]) == len(answer["times"]) > 280, len(answer["chances"])
+          assert len(features["frames"]) > 8900
+          assert len(own) == len(answer["breaks"]) and all(abs(a - b) < 0.1 for x, y in zip(own, answer["breaks"]) for a, b in zip(x, y)), (own, answer["breaks"])
+          CHECK
