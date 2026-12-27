@@ -37,11 +37,13 @@ You need Docker on the server that runs mHub 0.25.0 or later. The examples keep 
    docker run --rm -v /opt/docker/mSkip/data:/data mskip score
    ```
 
-4. Measure the recordings, corrected ones first. This runs in the background and takes about as long as pycommflag does: from minutes to more than an hour for each. Give it the same recording folders as mHub, under the same names. `docker logs -f mskip-measure` shows how far it is, and you can stop it at any time: the next time it goes on with what is missing.
+4. Measure the recordings, corrected ones first. This runs in the background and takes about as long as pycommflag does: from minutes to more than an hour for each. Give it the same recording folders as mHub, under the same names. `docker logs -f mskip-measure` shows how far it is, and you can stop it at any time: the next time it goes on with what is missing. Only what was being measured starts over.
 
    ```
-   docker run -d --rm --name mskip-measure --cpus 8 --cpu-shares 128 --memory 6g -v /opt/docker/mSkip/data:/data -v /opt/docker/mHub/recordings:/recordings:ro mskip measure
+   docker run -d --rm --name mskip-measure --cpus 8 --cpu-shares 128 --memory 10g -v /opt/docker/mSkip/data:/data -v /opt/docker/mHub/recordings:/recordings:ro mskip measure --at-once 2
    ```
+
+   More processors don't make one recording faster, because pycommflag only keeps one to three of them busy. More recordings at once do: `--at-once` says how many. Each needs about 5 GB, so raise `--memory` along with it, and leave enough for the rest of the server.
 
 If you aren't sure about a correction, put the recording's number from the score in `unclear.txt` in the data folder, one per line. It is then left out of the totals.
 
