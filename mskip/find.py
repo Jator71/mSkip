@@ -1,5 +1,8 @@
 """
-Finds the commercials: where two of the three programs agree, and outside the guide times when the show kept to them.
+Finds the commercials: what pycommflag found, and what is outside the guide times when the show kept to them.
+
+The programs don't vote. One that missed the breaks looks the same as one that says the show goes on, so two that fail
+on a recording would take away what the third got right. The other two only count where pycommflag can't tell.
 
 A model that weighed everything second by second was tried first. It did worse on shows it hadn't seen than these few
 rules, because there are too few corrected recordings to learn that much from (2026-12-27). So only how far shows are
@@ -7,7 +10,7 @@ from their guide times is learned, from the lessons on the server each time, and
 """
 from statistics import median
 
-from .breaks import Break, agreed, tidy
+from .breaks import Break, tidy
 from .lessons import Recording
 
 PROGRAMS = ["pycommflag", "livetv", "comskip"]
@@ -20,15 +23,15 @@ NEAR = 60.0
 FEW = 3  # with fewer lessons than this, shows are taken to keep to the guide times
 
 
-def answers(recording: Recording) -> list[list[Break]]:
-    """What the programs found. A break that pycommflag cut at its limit goes on as long as another program's does."""
-    others = [recording.found[program] for program in PROGRAMS if program != "pycommflag"]
+def leading(recording: Recording) -> list[Break]:
+    """pycommflag's breaks. One that was cut at its limit goes on as long as another program's break does."""
+    others = [b for program in PROGRAMS if program != "pycommflag" for b in recording.found[program]]
     whole = []
     for start, end in recording.found["pycommflag"]:
         if end - start >= LIMIT - 0.5:
-            end = max([end, *(b for found in others for a, b in found if a < end < b)])
+            end = max([end, *(b for a, b in others if a < end < b)])
         whole.append([start, end])
-    return [tidy(whole, recording.length), *others]
+    return tidy(whole, recording.length)
 
 
 def shifts(lessons: list[Recording]) -> tuple[float, float]:
@@ -46,7 +49,7 @@ def _kept(recording: Recording, at: float) -> bool:
 
 def find(recording: Recording, shift: tuple[float, float]) -> list[Break]:
     start, stop = recording.show
-    breaks = agreed(answers(recording), 2)
+    breaks = leading(recording)
     if start > 0 and _kept(recording, start):
         breaks.append([0.0, start + shift[0]])
     if stop < recording.length and _kept(recording, stop):

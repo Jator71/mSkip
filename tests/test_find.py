@@ -13,8 +13,9 @@ def show(id=1, title=None, guide=(60, 1860), length=1920, right=None, **found):
 
 
 class Find(unittest.TestCase):
-    def test_two_agree_and_the_guide_times_are_shifted(self):
-        self.assertEqual(find(show(comskip=[[300, 400]]), (20, 10)), [[0, 80], *MIDDLE, [1870, 1920]])
+    def test_pycommflag_leads_and_the_guide_times_are_shifted(self):
+        self.assertEqual(find(show(livetv=[], comskip=[]), (20, 10)), [[0, 80], *MIDDLE, [1870, 1920]], "the others missed them")
+        self.assertEqual(find(show(livetv=[[300, 400]], comskip=[[300, 400]]), (20, 10)), [[0, 80], *MIDDLE, [1870, 1920]], "no vote")
 
     def test_no_time_around_the_show(self):
         self.assertEqual(find(show(guide=(-5, 1990)), (20, 10)), MIDDLE)
