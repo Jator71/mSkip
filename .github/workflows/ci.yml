@@ -30,6 +30,15 @@ jobs:
           echo '{"format":1,"recordings":[{"id":1,"title":"Generated","channel":"Test","station":"","file":"/recordings/show.ts","deleted":false,"start":0,"stop":300000,"started_at":0,"length":300,"right":[],"found":{}}]}' \
             | docker run --rm -i -v "$PWD/data:/data" mskip:ci save-lessons
           docker run --rm --network none -v "$PWD/data:/data" -v "$PWD/recordings:/recordings:ro" mskip:ci measure --at-once 2
+          # The service, as the stack runs it. It keeps its own measurement, and finds with what mHub would send.
+          docker run -d --name mskip --init --read-only --tmpfs /tmp -p 127.0.0.1:8767:8767 -v "$PWD/service:/data" -v "$PWD/recordings:/recordings:ro" mskip:ci serve
+          ask() { curl -sS --fail-with-body --retry 20 --retry-all-errors --retry-delay 1 "$@"; }
+          ask http://127.0.0.1:8767/version
+          job=$(ask http://127.0.0.1:8767/jobs -d '{"id":1,"file":"/recordings/show.ts"}' | jq -r .id)
+          for _ in $(seq 120); do state=$(ask "http://127.0.0.1:8767/jobs/$job"); case "$state" in *waiting*|*running*) sleep 5;; *) break;; esac; done
+          echo "$state" | jq -e '.state == "done"'
+          jq '{id: 1, lessons: .}' data/lessons.json | ask http://127.0.0.1:8767/find -d @- | jq -e '.learned == 0 and (.breaks | type == "array")'
+          docker rm -f mskip
           docker run --rm --network none -v "$PWD/recordings:/recordings:ro" -v "$PWD/data:/data" --entrypoint pycommflag mskip:ci -f /recordings/show.ts --no-log --no-download -q -o edl --output-dir /data --output-name own
           python3 - <<'CHECK'
           import gzip, json

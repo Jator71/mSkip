@@ -25,7 +25,7 @@ FEW = 3  # with fewer lessons than this, shows are taken to keep to the guide ti
 
 def leading(recording: Recording) -> list[Break]:
     """pycommflag's breaks. One that was cut at its limit goes on as long as another program's break does."""
-    others = [b for program in PROGRAMS if program != "pycommflag" for b in recording.found[program]]
+    others = [b for program in PROGRAMS if program != "pycommflag" for b in recording.found.get(program, [])]
     whole = []
     for start, end in recording.found["pycommflag"]:
         if end - start >= LIMIT - 0.5:
@@ -44,10 +44,11 @@ def shifts(lessons: list[Recording]) -> tuple[float, float]:
 def _kept(recording: Recording, at: float) -> bool:
     """Whether the show seems to have kept to this guide time. For a long event, a program has to have seen a break there."""
     start, stop = recording.show
-    return stop - start < LONG or any(a <= at + NEAR and b >= at - NEAR for program in PROGRAMS for a, b in recording.found[program])
+    return stop - start < LONG or any(a <= at + NEAR and b >= at - NEAR for program in PROGRAMS for a, b in recording.found.get(program, []))
 
 
 def find(recording: Recording, shift: tuple[float, float]) -> list[Break]:
+    """Needs pycommflag's breaks. Without another program's, it is as if that one had found nothing."""
     start, stop = recording.show
     breaks = leading(recording)
     if start > 0 and _kept(recording, start):
@@ -57,6 +58,11 @@ def find(recording: Recording, shift: tuple[float, float]) -> list[Break]:
     return tidy(breaks, recording.length)
 
 
-def held_out(lessons: list[Recording]) -> dict[int, list[Break]]:
-    """What it finds in each recording when it has learned only from the other shows."""
-    return {r.id: find(r, shifts([other for other in lessons if other.title != r.title])) for r in lessons}
+def others(recording: Recording, lessons: list[Recording]) -> list[Recording]:
+    """The lessons from other shows. The same show would make it look better than it is on a new one."""
+    return [lesson for lesson in lessons if lesson.title != recording.title]
+
+
+def held_out(recordings: list[Recording], lessons: list[Recording]) -> dict[int, list[Break]]:
+    """What it finds in each recording when it has learned only from other shows."""
+    return {r.id: find(r, shifts(others(r, lessons))) for r in recordings}
