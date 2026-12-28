@@ -3,7 +3,8 @@ Finds the commercials: what pycommflag found, and what is outside the guide time
 
 The programs don't vote. One that missed the breaks looks the same as one that says the show goes on, so two that fail
 on a recording would take away what the third got right. The other two only count where pycommflag can't tell.
-After the guide time of something that may run over, two of the three have to agree, because there may still be show.
+After the guide time of something that may run over, two of them have to agree, because there may still be show. Since mHub
+retired LiveTV Ad Detector, new recordings only have pycommflag and Comskip, so there it takes both.
 
 In a live event the channel's logo is there all the time, except in breaks. So where it is gone for long, it is halftime,
 with a studio between the commercials, or the event is over.
