@@ -8,6 +8,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from .breaks import tidy
 from .firstpass import CHANCES
 from .lessons import Recording
 
@@ -27,6 +28,14 @@ def measured(data: Path, recording: Recording) -> dict | None:
         return None
     # A converted recording keeps its name and its times, but it may be in another folder or format by then.
     return kept if Path(kept["file"]).stem == Path(recording.file).stem else None
+
+
+def complete(data: Path, recordings: list[Recording]) -> list[Recording]:
+    """Adds pycommflag's breaks where mHub has none from it, because the measurements have the same ones."""
+    for recording in recordings:
+        if "pycommflag" not in recording.found and (kept := measured(data, recording)):
+            recording.found["pycommflag"] = tidy(kept["breaks"], recording.length)
+    return recordings
 
 
 def waiting(data: Path, recordings: list[Recording]) -> list[Recording]:

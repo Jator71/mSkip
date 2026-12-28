@@ -27,14 +27,20 @@ class Find(unittest.TestCase):
         self.assertEqual(find(show(guide=(0, 1920), **found), (0, 0)), [[600, 900]], "it ended by itself")
 
     def test_without_the_other_programs(self):
-        alone = show(guide=(60, 12660), length=12900, pycommflag=[[600, 965], [12600, 12700]])
+        alone = show(pycommflag=[[600, 965]])
         del alone.found["livetv"], alone.found["comskip"]
-        self.assertEqual(find(alone, (0, 0)), [[600, 965], [12600, 12900]])
+        self.assertEqual(find(alone, (0, 0)), [[0, 60], [600, 965], [1860, 1920]])
 
     def test_a_long_event_may_run_over(self):
-        event = dict(guide=(60, 12660), length=12900)
-        self.assertEqual(find(show(**event), (0, 0)), MIDDLE)
-        self.assertEqual(find(show(**event, comskip=[[12700, 12720]]), (0, 0)), [*MIDDLE, [12660, 12900]])
+        event = dict(guide=(60, 12660), length=14400)
+        self.assertEqual(find(show(**event), (20, 10)), MIDDLE)
+        # An ordinary break right at the guide time, then the game goes on. It ends at 13800, and only one program says so before 13900.
+        found = dict(pycommflag=[*MIDDLE, [12640, 12700]], comskip=[[0, 30], [12640, 12700], [13900, 14400]], livetv=[[12650, 12700], [13800, 14390]])
+        self.assertEqual(find(show(**event, **found), (20, 10)), [[0, 80], *MIDDLE, [12640, 12700], [13900, 14390]])
+
+    def test_recorded_much_longer_because_it_may_run_over(self):
+        self.assertEqual(find(show(length=1860 + 500), (0, 0))[-1], [1860, 2360])
+        self.assertEqual(find(show(length=1860 + 1800), (0, 0)), [[0, 60], *MIDDLE])
 
     def test_shifts(self):
         lessons = [show(id, right=[[0, 60 + late], *MIDDLE, [1860 + late / 2, 1920]]) for id, late in enumerate([10, 20, 60])]

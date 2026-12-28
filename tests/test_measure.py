@@ -87,6 +87,8 @@ class Measure(unittest.TestCase):
         self.run_all([first], program)
         self.assertIsNotNone(measure.measured(self.data, moved), "converted, or in another folder")
         self.assertIsNone(measure.measured(self.data, other))
+        moved.found = {}
+        self.assertEqual([r.found for r in measure.complete(self.data, [moved, other])], [{"pycommflag": []}, {}])
         self.run_all([other], program)
         self.assertEqual(measure.measured(self.data, other)["file"], other.file)
 
