@@ -1,11 +1,15 @@
 """How far each program is from the corrections, and how simple ways to combine them would have done."""
 from collections.abc import Callable
+from dataclasses import replace
 
 from .breaks import Break, agreed, compare, tidy
 from .find import EDGE
 from .lessons import Recording, corrected
 
-NAMES = {"pycommflag": "pycommflag", "livetv": "LiveTV Ad Detector", "comskip": "Comskip"}
+NAMES = {"pycommflag": "pycommflag", "comskip": "Comskip"}
+# mHub no longer asks LiveTV Ad Detector (0.35.0). find.py still uses what it said about older recordings, but the score
+# leaves it out, because it has to say what a new recording can expect.
+RETIRED = "livetv"
 
 
 def _agreed(recording: Recording, least: int) -> list[Break]:
@@ -21,9 +25,8 @@ def with_guide(recording: Recording, breaks: list[Break]) -> list[Break]:
 # Nothing here is learned, so these are fair on every recording. mSkip has to do better than the best of them.
 RULES: dict[str, Callable[[Recording], list[Break]]] = {
     **{name: (lambda r, program=program: r.found[program]) for program, name in NAMES.items()},
-    "Any of the three": lambda r: _agreed(r, 1),
-    "Two of the three": lambda r: _agreed(r, 2),
-    "All of the three": lambda r: _agreed(r, 3),
+    "Either of the two": lambda r: _agreed(r, 1),
+    "Both": lambda r: _agreed(r, 2),
 }
 RULES |= {f"{name} + guide times": (lambda r, rule=rule: with_guide(r, rule(r))) for name, rule in RULES.items()}
 
@@ -49,6 +52,11 @@ def _table(head: list[str], rows: list[list[str]]) -> str:
 MSKIP = "mSkip, on shows it hadn't seen"
 
 
+def as_new(recordings: list[Recording]) -> list[Recording]:
+    """The recordings with only what mSkip would know of them today."""
+    return [replace(r, found={program: breaks for program, breaks in r.found.items() if program != RETIRED}) for r in recordings]
+
+
 def usable(recordings: list[Recording], unclear: set[int]) -> list[Recording]:
     """Those that can teach and test: corrected without doubt, and every program has looked at them."""
     return [r for r in corrected(recordings, unclear) if all(program in r.found for program in NAMES)]
@@ -71,7 +79,7 @@ def report(recordings: list[Recording], unclear: set[int], mskip: dict[int, list
         shown = {NAMES.get(program, program): result for program, result in results.items()}
         if r.id in good:
             # What the guide times change, which only helps when the show kept to them.
-            shown |= {name: compare(rules[name](r), r.right) for name in ("Two of the three", "Two of the three + guide times", MSKIP) if name in rules}
+            shown |= {name: compare(rules[name](r), r.right) for name in ("Both", "Both + guide times", MSKIP) if name in rules}
         rows = [[name, clock(missed), clock(wrong), clock(missed + wrong)] for name, (missed, wrong) in shown.items()]
         out.append(f"{r.id}: {r.title}, {r.channel}{f' ({why})' if why else ''}\n{_table(['', 'Missed', 'Wrong', 'Total'], rows)}")
         if r.id not in good:

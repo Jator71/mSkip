@@ -6,7 +6,7 @@ mSkip will find the commercials in recordings made by [mHub](https://github.com/
 
 - **Lessons:** it reads from mHub which recordings you corrected, and what each program had found in them.
 - **Score:** it compares every program, and simple ways to combine them, with your corrections. mSkip has to beat these.
-- **Finding:** it marks what pycommflag found, and what is outside the guide times. The other two programs only count where a break reaches the longest that pycommflag allows, to see how far it goes on. From your corrections it learns how long after those times shows really start and end, and in the score it is tested only on shows it hasn't learned from. Long events often run over, and so does what is recorded much longer than the guide says. There, two of the three programs have to agree on what is marked after the guide time. In events of two and a half hours or more, it also looks for the channel's logo: where that is gone for five minutes or longer, it is halftime, with the studio between the commercials, or the event is over.
+- **Finding:** it marks what pycommflag found, and what is outside the guide times. Comskip only counts where a break reaches the longest that pycommflag allows, to see how far it goes on. From your corrections it learns how long after those times shows really start and end, and in the score it is tested only on shows it hasn't learned from. Long events often run over, and so does what is recorded much longer than the guide says. There, both programs have to agree on what is marked after the guide time. Older recordings may also have an answer from LiveTV Ad Detector, which mHub no longer asks. There, two of the three have to agree. In events of two and a half hours or more, it also looks for the channel's logo: where that is gone for five minutes or longer, it is halftime, with the studio between the commercials, or the event is over.
 - **Measurements:** it measures picture and sound once per recording with [pycommflag](https://github.com/b-pass/pycommflag) and keeps the result, so new ideas can be tried in seconds, also after the recording is deleted.
 
 mSkip only reads your recordings, and changes nothing in mHub.
@@ -27,11 +27,11 @@ You need Docker on the server that runs mHub 0.29.0 or later. The examples keep 
 
 2. Start it from a stack, [docker/stack.yml](docker/stack.yml). Give it the same recording folders as mHub, under the same names.
 
-3. In mHub, under **Settings > Commercials**, tick **Also send recordings to mSkip** and click **Save**. mHub checks right away whether it answers. **Library > Settings > Ad detector** then shows mSkip beside the other programs, and older recordings can be sent from there.
+3. In mHub, under **Settings > Commercials**, tick **Also send recordings to mSkip** and click **Save**. mHub checks right away whether it answers. The page of each recording then shows what mSkip found beside the other programs. **Settings > Commercials** shows how well each does per channel, and older recordings can be sent from there.
 
 To update it, build the image again and update the stack. `docker logs mskip` shows the version that runs, and so does `http://127.0.0.1:8767/version` on the server.
 
-mHub sends each recording when it has finished, one after the other. mSkip measures it, which takes about as long as pycommflag does, and then gets your corrections and what the other programs found by then. It doesn't wait for one that hasn't answered: then it finds the breaks without it. Of pycommflag it needs no answer, because it measures that itself.
+mHub sends each recording when it has finished, one after the other. mSkip measures it, which takes about as long as pycommflag does, and then gets your corrections and what Comskip found. It doesn't wait for an answer that isn't there: then it finds the breaks without it. Of pycommflag it needs no answer, because it measures that itself.
 
 ## Trying things by hand
 
@@ -61,9 +61,11 @@ If you aren't sure about a correction, put the recording's number from the score
 
 ## Reading the score
 
-**Missed** is commercial time a program didn't mark, and **Wrong** is show time it did mark, the same as in mHub. **of it at start/end** is the missed part in the breaks at the very start and end of a recording, mostly leftovers of the shows before and after. **+ guide times** also marks everything outside the show's times in the guide.
+**Missed** is commercial time a program didn't mark, and **Wrong** is show time it did mark, the same as in mHub. **of it at start/end** is the missed part in the breaks at the very start and end of a recording, mostly leftovers of the shows before and after. **Either of the two** and **Both** combine pycommflag and Comskip. **+ guide times** also marks everything outside the show's times in the guide.
 
 The answer a program gave first counts. One that learns may look again after your correction, when it already knows the result.
+
+What LiveTV Ad Detector found in older recordings is left out of the score, also for mSkip, so the score says what you can expect on a new one.
 
 ## Licenses
 
