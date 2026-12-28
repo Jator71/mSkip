@@ -46,9 +46,10 @@ class Service:
     def add(self, asked: dict) -> dict:
         recording = _recording(asked)
         job = {"recording": recording, "state": "waiting", "problem": "", "process": None, "gone": False}
-        if measure.measured(self.data, recording) is not None:
+        there = Path(recording.file).is_file()
+        if measure.measured(self.data, recording) is not None and not (there and measure.to_look_again(self.data, recording)):
             job["state"] = "done"
-        elif not Path(recording.file).is_file():
+        elif not there:
             raise Problem(400, f"it doesn't see {recording.file}")
         key = uuid.uuid4().hex
         with self.lock:
@@ -92,8 +93,7 @@ class Service:
             return
         job["state"] = "running"
         file = job["recording"].file
-        # It may have been measured while this one waited.
-        wrong = None if measure.measured(self.data, job["recording"]) is not None else measure.measure(self.data, job["recording"], ".service", started)
+        wrong = measure.measure(self.data, job["recording"], ".service", started)
         with self.lock:
             job["process"] = None
         if job["gone"]:

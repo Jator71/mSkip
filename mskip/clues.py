@@ -16,6 +16,7 @@ from pathlib import Path
 
 from .breaks import Break
 from .firstpass import CHANCES, FEATURES
+from .secondlook import LOGO_AGAIN
 
 CLUES = "clues.json"
 FORMAT = 1  # raise it with any change here, so that kept clues are made again
@@ -100,7 +101,16 @@ def make(features: dict, kept: dict) -> dict:
 
 
 def clues(folder: Path) -> dict:
-    """The clues of a measured recording. Made once, also from older measurements, because reading the features takes seconds."""
+    """The clues of a measured recording, with the logo from the second look where the first found none. That one may come later, so it isn't kept with the rest."""
+    made = _kept(folder)
+    again = folder / LOGO_AGAIN
+    if made["logo"] is None and again.exists():
+        made["logo"] = json.loads(again.read_text()) or None
+    return made
+
+
+def _kept(folder: Path) -> dict:
+    """Made once, also from older measurements, because reading the features takes seconds."""
     kept = folder / CLUES
     if kept.exists() and (made := json.loads(kept.read_text()))["format"] == FORMAT:
         return made

@@ -64,6 +64,10 @@ class Clues(unittest.TestCase):
         made = clues.clues(folder)
         (folder / "features.json.gz").unlink()
         self.assertEqual(clues.clues(folder), made)
+        (folder / clues.CLUES).write_text(json.dumps({**made, "logo": None}))
+        self.assertIsNone(clues.clues(folder)["logo"])
+        (folder / "logo-again.json").write_text("[[3, 90]]")
+        self.assertEqual(clues.clues(folder)["logo"], [[3, 90]], "found by looking again")
         (folder / clues.CLUES).write_text(json.dumps({"format": 0}))
         with self.assertRaises(FileNotFoundError):
             clues.clues(folder)
