@@ -24,7 +24,7 @@ def main() -> int:
         saved = lessons.save(data, sys.stdin.read())
         print(f"{len(saved)} recordings saved, {sum(r.right is not None for r in saved)} of them corrected")
     elif command == "score":
-        recordings, unclear = lessons.load(data), lessons.unclear(data)
+        recordings, unclear = measure.complete(data, lessons.load(data)), lessons.unclear(data)
         print(score.report(recordings, unclear, find.held_out(score.usable(recordings, unclear), lessons.corrected(recordings, unclear))))
     elif command == "measure":
         return 1 if measure.measure_all(data, lessons.load(data), options.at_once) else 0

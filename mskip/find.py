@@ -1,8 +1,9 @@
 """
-Finds the commercials: what pycommflag found, and what is outside the guide times when the show kept to them.
+Finds the commercials: what pycommflag found, and what is outside the guide times, unless the show may have run over.
 
 The programs don't vote. One that missed the breaks looks the same as one that says the show goes on, so two that fail
 on a recording would take away what the third got right. The other two only count where pycommflag can't tell.
+After the guide time of something that may run over, two of the three have to agree, because there may still be show.
 
 A model that weighed everything second by second was tried first. It did worse on shows it hadn't seen than these few
 rules, because there are too few corrected recordings to learn that much from (2026-12-27). So only how far shows are
@@ -10,7 +11,7 @@ from their guide times is learned, from the lessons on the server each time, and
 """
 from statistics import median
 
-from .breaks import Break, tidy
+from .breaks import Break, agreed, tidy
 from .lessons import Recording
 
 PROGRAMS = ["pycommflag", "livetv", "comskip"]
@@ -20,6 +21,8 @@ LIMIT = 365.0
 # Something planned for this long is mostly a live event, and those run over.
 LONG = 2.5 * 3600
 NEAR = 60.0
+# mHub records 3 minutes more than the guide says. Whoever asks for much more expects the show to run over.
+EXTRA = 600.0
 FEW = 3  # with fewer lessons than this, shows are taken to keep to the guide times
 
 
@@ -41,20 +44,28 @@ def shifts(lessons: list[Recording]) -> tuple[float, float]:
     return tuple(median(found) if len(found) >= FEW else 0.0 for found in (starts, ends))
 
 
-def _kept(recording: Recording, at: float) -> bool:
-    """Whether the show seems to have kept to this guide time. For a long event, a program has to have seen a break there."""
-    start, stop = recording.show
-    return stop - start < LONG or any(a <= at + NEAR and b >= at - NEAR for program in PROGRAMS for a, b in recording.found.get(program, []))
+def _long(recording: Recording) -> bool:
+    return recording.show[1] - recording.show[0] >= LONG
+
+
+def _seen(recording: Recording, at: float) -> bool:
+    """Whether a program has a break at this time."""
+    return any(a <= at + NEAR and b >= at - NEAR for program in PROGRAMS for a, b in recording.found.get(program, []))
 
 
 def find(recording: Recording, shift: tuple[float, float]) -> list[Break]:
     """Needs pycommflag's breaks. Without another program's, it is as if that one had found nothing."""
     start, stop = recording.show
     breaks = leading(recording)
-    if start > 0 and _kept(recording, start):
+    if start > 0 and (not _long(recording) or _seen(recording, start)):
         breaks.append([0.0, start + shift[0]])
-    if stop < recording.length and _kept(recording, stop):
-        breaks.append([stop + shift[1], recording.length])
+    if stop < recording.length:
+        if _long(recording) or recording.length - stop > EXTRA:
+            # A break near the guide time proves nothing: a game has breaks until it is over.
+            both = agreed([tidy(recording.found.get(program, []), recording.length) for program in PROGRAMS], 2)
+            breaks += [[max(a, stop), b] for a, b in both if b > stop]
+        else:
+            breaks.append([stop + shift[1], recording.length])
     return tidy(breaks, recording.length)
 
 
