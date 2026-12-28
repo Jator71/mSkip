@@ -7,9 +7,9 @@ from mskip.score import MSKIP, report
 MIDDLE = [[600, 750], [1200, 1400]]
 
 
-def show(id=1, title=None, guide=(60, 1860), length=1920, right=None, logo=None, **found):
+def show(id=1, title=None, guide=(60, 1860), length=1920, right=None, logo=None, marks=(), **found):
     found = {"pycommflag": MIDDLE, "livetv": MIDDLE, "comskip": [], **found}
-    return Recording(id=id, title=title or f"Show {id}", channel="A channel", station="", file="", deleted=False, length=length, show=list(guide), right=right, found=found, logo=logo)
+    return Recording(id=id, title=title or f"Show {id}", channel="A channel", station="", file="", deleted=False, length=length, show=list(guide), right=right, found=found, logo=logo, marks=marks)
 
 
 class Find(unittest.TestCase):
@@ -69,6 +69,26 @@ class Find(unittest.TestCase):
     def test_recorded_much_longer_because_it_may_run_over(self):
         self.assertEqual(find(show(length=1860 + 500), (0, 0))[-1], [1860, 2360])
         self.assertEqual(find(show(length=1860 + 1800), (0, 0)), [[0, 60], *MIDDLE])
+
+    def test_the_marks_of_the_channel(self):
+        none = dict(guide=(0, 1920), livetv=[], comskip=[])
+        def breaks(found, *marks):
+            return find(show(**none, pycommflag=found, marks=marks), (0, 0))
+        self.assertEqual(breaks([], [600, 720]), [[600, 720]], "no program has to see it")
+        self.assertEqual(breaks([[580, 725]], [600, 720]), [[600, 720]], "they are more exact")
+        self.assertEqual(breaks([[605, 715]], [600, 720]), [[600, 720]])
+        self.assertEqual(breaks([[540, 780]], [600, 720]), [[540, 780]], "but a break may be longer")
+        self.assertEqual(breaks([[605, 900]], [600, 720], [780, 900]), [[600, 900]])
+        self.assertEqual(breaks([[300, 400]], [600, 720]), [[300, 400], [600, 720]])
+
+    def test_the_show_begins_where_a_break_from_the_start_ends(self):
+        def first(**found):
+            return find(show(**found), (20, 0))[0]
+        self.assertEqual(first(comskip=[[0, 68]]), [0, 68], "earlier than usual")
+        self.assertEqual(first(comskip=[[0, 115]]), [0, 115])
+        self.assertEqual(first(comskip=[[0, 68]], pycommflag=[[2, 70], *MIDDLE]), [0, 70])
+        for other in ([0, 40], [0, 200], [30, 70]):
+            self.assertEqual(first(comskip=[other]), [0, 80], "that isn't where the show before ends")
 
     def test_shifts(self):
         lessons = [show(id, right=[[0, 60 + late], *MIDDLE, [1860 + late / 2, 1920]]) for id, late in enumerate([10, 20, 60])]

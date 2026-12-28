@@ -9,6 +9,9 @@ retired LiveTV Ad Detector, new recordings only have pycommflag and Comskip, so 
 In a live event the channel's logo is there all the time, except in breaks. So where it is gone for long, it is halftime,
 with a studio between the commercials, or the event is over.
 
+Some internet channels put their commercials in from elsewhere, and the stream's clock shows it. mHub reads those marks.
+They are breaks for certain, whatever the programs say, but not always whole ones: the channel may go on with a card of its own.
+
 A model that weighed everything second by second was tried first. It did worse on shows it hadn't seen than these few
 rules, because there are too few corrected recordings to learn that much from (2026-12-27). So only how far shows are
 from their guide times is learned, from the lessons on the server each time, and nothing of it gets into this repository.
@@ -36,6 +39,10 @@ BACK = 30.0  # when the logo is back only this long, it is still the same pause
 PAUSE = 300.0  # longer than the breaks within the play
 # Between the last commercials and the leftovers is mostly the end of the credits, or an announcement.
 GAP = 45.0
+# A break that a program begins or ends this close to a mark is the same one, seen less exactly. It may go on after the mark
+# with a card of the channel's own, so there it takes less.
+BEFORE_MARK = 30.0
+AFTER_MARK = 10.0
 
 
 def pauses(recording: Recording) -> list[Break]:
@@ -80,6 +87,28 @@ def leading(recording: Recording, known: list[Break]) -> list[Break]:
     return tidy(whole, recording.length)
 
 
+def marked(recording: Recording, breaks: list[Break]) -> list[Break]:
+    """The breaks with the channel's marks in them, and with their exact times where a break begins or ends near one."""
+    out = [list(mark) for mark in recording.marks]
+    for start, end in breaks:
+        for first, last in recording.marks:
+            if start < last and end > first:
+                start = first if first - BEFORE_MARK <= start else start
+                end = last if end <= last + AFTER_MARK else end
+        out.append([start, end])
+    return tidy(out, recording.length)
+
+
+def _begins(recording: Recording, late: float) -> float:
+    """
+    When the show begins. A break from the start of the recording that ends soon after the guide time ends with the show before,
+    so that is exact. Otherwise it is as late as shows mostly are.
+    """
+    start = recording.show[0]
+    ends = [b for program in ("pycommflag", "comskip") for a, b in recording.found.get(program, []) if a <= EDGE and start <= b <= start + USUAL]
+    return max(ends, default=start + late)
+
+
 def shifts(lessons: list[Recording]) -> tuple[float, float]:
     """How many seconds after their guide times shows really start and end, going by the corrections. An overrun teaches nothing."""
     starts = [r.right[0][1] - r.show[0] for r in lessons if r.right and r.show[0] > EDGE and r.right[0][0] <= EDGE]
@@ -102,8 +131,10 @@ def find(recording: Recording, shift: tuple[float, float]) -> list[Break]:
     """Needs pycommflag's breaks. Without another program's, it is as if that one had found nothing."""
     start, stop = recording.show
     away = pauses(recording)
-    breaks = [*leading(recording, away), *(_paused(recording, pause) for pause in away)]
-    if start > 0 and (not may_pause(recording) or _seen(recording, start)):
+    breaks = [*marked(recording, leading(recording, away)), *(_paused(recording, pause) for pause in away)]
+    if start > 0 and not may_pause(recording):
+        breaks.append([0.0, _begins(recording, shift[0])])
+    elif start > 0 and _seen(recording, start):
         breaks.append([0.0, start + shift[0]])
     if stop < recording.length:
         if may_pause(recording) or recording.length - stop > EXTRA:

@@ -52,6 +52,13 @@ class Lessons(unittest.TestCase):
         self.assertEqual((one.right, one.found), ([[0, 3.5], [8.75, 18.5]], {"livetv": [[5.5, 6.5]], "comskip": [[3.5, 4.5]]}))
         self.assertEqual(two.found, {"comskip": [[1, 2]]}, "not known, so left as it is")
 
+    def test_the_marks_of_the_channel(self):
+        one, two, _ = self.export("""ALTER TABLE recordings ADD COLUMN ads_stream TEXT NOT NULL DEFAULT '[]'; ALTER TABLE recordings ADD COLUMN picture_at TEXT;
+            UPDATE recordings SET ads_stream = '[[10,20]]', picture_at = '{"stream":1.5,"shown":2}' WHERE id = 1;""")
+        self.assertEqual((one.marks, two.marks), ([[8.5, 18.5]], []))
+        (self.data / "msuite.db").unlink()
+        self.assertEqual(self.export("")[0].marks, [], "an mHub that doesn't know them")
+
     def test_which_of_two_corrections_counts(self):
         column = "ALTER TABLE recordings ADD COLUMN checked_first INTEGER NOT NULL DEFAULT 0;"
         self.assertEqual(self.export(column)[0].right, [[1, 2]], "the one made in mHub")
