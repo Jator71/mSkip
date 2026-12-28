@@ -3,17 +3,21 @@ import json
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from .breaks import tidy
-from .find import may_pause
+from .find import LONG, may_pause
 from .firstpass import CHANCES, FEATURES, LOGO, logo
 from .lessons import Recording
+from .secondlook import LOGO_AGAIN
 
 AT_ONCE = 2  # pycommflag keeps only one to three processors busy, but one recording can take over 4 GB of memory
+
+LOOKING = threading.Lock()  # looking again reads a whole recording without much else to do, so never two together
 
 
 def folder(data: Path, recording: Recording) -> Path:
@@ -44,12 +48,20 @@ def add_logo(data: Path, recording: Recording) -> None:
     """Only for what has use for it, because older measurements have to be read whole for this once."""
     kept = folder(data, recording)
     if may_pause(recording) and any((kept / name).exists() for name in (LOGO, FEATURES)):
-        recording.logo = logo(kept)
+        again = kept / LOGO_AGAIN
+        recording.logo = logo(kept) or (json.loads(again.read_text()) if again.exists() else [])
+
+
+def to_look_again(data: Path, recording: Recording) -> bool:
+    """Whether pycommflag found no logo in something long enough for an event, which needs it, and nothing has looked again yet."""
+    kept = folder(data, recording)
+    known = measured(data, recording)
+    return bool(known and known.get("length", 0) >= LONG and not (kept / LOGO_AGAIN).exists() and any((kept / name).exists() for name in (LOGO, FEATURES)) and not logo(kept))
 
 
 def waiting(data: Path, recordings: list[Recording]) -> list[Recording]:
-    """What isn't measured yet and still has its file: corrected ones first, because only they can teach or test."""
-    left = [r for r in recordings if not r.deleted and Path(r.file).is_file() and measured(data, r) is None]
+    """What isn't measured whole yet and still has its file: corrected ones first, because only they can teach or test."""
+    left = [r for r in recordings if not r.deleted and Path(r.file).is_file() and (measured(data, r) is None or to_look_again(data, r))]
     return sorted(left, key=lambda r: r.right is None)
 
 
@@ -59,19 +71,35 @@ def measure(data: Path, recording: Recording, by: str = "", started: Callable[[s
 
     The service and the command may run side by side, and `by` keeps their folders apart. `started` gets the program, to stop it.
     """
+    if measured(data, recording) is None and (wrong := _first_pass(data, recording, by, started)):
+        return wrong
+    if to_look_again(data, recording):
+        with LOOKING:
+            code, said = _run("secondlook", recording, folder(data, recording), started)
+        # Its breaks can be found without the logo, so that alone doesn't count as failed. The next time tries it again.
+        if code != 0:
+            say(f"{recording.file}: looking for the logo again failed: {said}")
+    return None
+
+
+def _run(program: str, recording: Recording, to: Path, started: Callable[[subprocess.Popen], None]) -> tuple[int, str]:
+    """Its exit code and its last words."""
+    ran = subprocess.Popen([sys.executable, "-m", f"mskip.{program}", recording.file, str(to)], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    started(ran)
+    said, _ = ran.communicate()
+    last = [line for line in said.splitlines() if line.strip()][-1:] or [f"it stopped with code {ran.returncode}"]
+    return ran.returncode, last[0].strip()[:300]
+
+
+def _first_pass(data: Path, recording: Recording, by: str, started: Callable[[subprocess.Popen], None]) -> str | None:
     done = folder(data, recording)
     part = done.with_name(f"{done.name}{by}.part")
     shutil.rmtree(part, ignore_errors=True)
     part.mkdir(parents=True)
-    ran = subprocess.Popen([sys.executable, "-m", "mskip.firstpass", recording.file, str(part)], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
-    started(ran)
-    said, _ = ran.communicate()
-    if ran.returncode != 0:
+    code, said = _run("firstpass", recording, part, started)
+    if code != 0:
         shutil.rmtree(part, ignore_errors=True)
-        if ran.returncode == -9:
-            return "it was stopped from outside, most likely because the memory ran out. Try fewer at once"
-        last = [line for line in said.splitlines() if line.strip()][-1:] or [f"it stopped with code {ran.returncode}"]
-        return last[0].strip()[:300]
+        return "it was stopped from outside, most likely because the memory ran out. Try fewer at once" if code == -9 else said
     if measured(data, recording) is not None:
         shutil.rmtree(part)  # the other one was faster
     else:

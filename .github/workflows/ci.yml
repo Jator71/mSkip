@@ -46,6 +46,10 @@ jobs:
           echo "$state" | jq -e '.state == "done"'
           jq '{id: 1, lessons: .}' data/lessons.json | ask http://127.0.0.1:8767/find -d @- | jq -e '.learned == 0 and (.breaks | type == "array")'
           docker rm -f mskip
+          # Looking for the logo again: a box that is gone from second 40 to 60.
+          ffmpeg -v error -f lavfi -i "gradients=s=640x360:r=30000/1001:d=120:speed=0.05:seed=1" -vf "drawbox=x=540:y=30:w=50:h=24:c=white:t=4:enable='between(t,0,40)+between(t,60,120)'" -c:v mpeg2video -b:v 2M -g 75 recordings/logo.ts
+          docker run --rm --network none -v "$PWD/recordings:/recordings:ro" -v "$PWD/data:/data" --entrypoint python mskip:ci -m mskip.secondlook /recordings/logo.ts /data
+          jq -e 'length == 2 and .[0][0] < 3 and (.[0][1] | . > 36 and . < 41) and (.[1][0] | . > 59 and . < 64) and .[1][1] > 116' data/logo-again.json
           docker run --rm --network none -v "$PWD/recordings:/recordings:ro" -v "$PWD/data:/data" --entrypoint pycommflag mskip:ci -f /recordings/show.ts --no-log --no-download -q -o edl --output-dir /data --output-name own
           python3 - <<'CHECK'
           import gzip, json
