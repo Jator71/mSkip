@@ -6,6 +6,7 @@ Answers mHub, which asks about each recording that has finished: python -m mskip
     GET /jobs/<job>    its "state": waiting, running, done or failed, with the "problem"
     DELETE /jobs/<job> nobody waits for it any more
     POST /find         {"id", "lessons"}: the breaks of a measured recording, and from how many corrected ones it has learned
+    POST /clues        {"id", "file"}: what to go by when correcting a measured recording, see clues.py
 
 `lessons` are all of mHub's recordings, in the form mhub-export.js prints. Finding takes no time, so mHub asks for it last,
 when the other programs have mostly answered too. Nothing here waits for them, and nothing is written but mSkip's own data.
@@ -19,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from queue import Queue
 
-from . import VERSION, find, lessons, measure
+from . import VERSION, clues, find, lessons, measure
 from .lessons import Recording
 
 API = 1
@@ -40,9 +41,10 @@ class Service:
         self.jobs: dict[str, dict] = {}
         self.queue: Queue[dict] = Queue()
         self.lock = threading.Lock()
+        self.reading = threading.Lock()  # one at a time, because the features of a long recording take much memory
 
     def add(self, asked: dict) -> dict:
-        recording = Recording(id=_id(asked), title="", channel="", station="", file=str(asked.get("file", "")), deleted=False, length=0, show=[0, 0], right=None, found={})
+        recording = _recording(asked)
         job = {"recording": recording, "state": "waiting", "problem": "", "process": None, "gone": False}
         there = Path(recording.file).is_file()
         if measure.measured(self.data, recording) is not None and not (there and measure.to_look_again(self.data, recording)):
@@ -123,6 +125,18 @@ class Service:
         measure.say(f"{recording.file}: {len(breaks)} breaks, learned from {len(teachers)} recordings")
         return {"breaks": breaks, "learned": len(teachers)}
 
+    def clues(self, asked: dict) -> dict:
+        recording = _recording(asked)
+        if measure.measured(self.data, recording) is None:
+            raise Problem(409, "it hasn't measured this recording")
+        with self.reading:
+            return clues.clues(measure.folder(self.data, recording))
+
+
+def _recording(asked: dict) -> Recording:
+    """One that only has to be measured, so nothing else needs to be known of it."""
+    return Recording(id=_id(asked), title="", channel="", station="", file=str(asked.get("file", "")), deleted=False, length=0, show=[0, 0], right=None, found={})
+
 
 def _id(asked: dict) -> int:
     if type(asked.get("id")) is not int:
@@ -154,6 +168,8 @@ def server(service: Service, port: int) -> ThreadingHTTPServer:
                         body = service.add(self._asked())
                     case "POST", "/find":
                         body = service.find(self._asked())
+                    case "POST", "/clues":
+                        body = service.clues(self._asked())
                     case "GET", _ if key != self.path:
                         body = service.look(key)
                     case "DELETE", _ if key != self.path:

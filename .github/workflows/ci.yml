@@ -59,6 +59,7 @@ jobs:
           assert len(answer["chances"]) == len(answer["times"]) > 280, len(answer["chances"])
           assert len(features["frames"]) > 8900
           assert isinstance(json.load(open("data/measurements/mhub-1/logo.json")), list)
+          assert json.load(open("data/measurements/mhub-1/clues.json"))["places"]
           assert len(own) == len(answer["breaks"]) and all(abs(a - b) < 0.1 for x, y in zip(own, answer["breaks"]) for a, b in zip(x, y)), (own, answer["breaks"])
           CHECK
       # What is on main and passed everything becomes the image that the owner's Portainer pulls.

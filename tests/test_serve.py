@@ -89,6 +89,15 @@ class Serve(unittest.TestCase):
         self.until(self.measure(1, file), "done")
         self.assertEqual(self.ran, ["a"], "once, also when the recording is gone")
 
+    def test_clues(self):
+        file = self.file("a.ts")
+        asked = {"id": 1, "file": file}
+        self.assertEqual(self.ask("POST", "/clues", asked)[0], 409, "not measured yet")
+        self.until(self.measure(1, file), "done")
+        with mock.patch("mskip.clues.clues", lambda folder: {"folder": folder.name}):
+            self.assertEqual(self.ask("POST", "/clues", asked), (200, {"folder": "mhub-1"}))
+            self.assertEqual(self.ask("POST", "/clues", {"id": 1, "file": "/other.ts"})[0], 409, "that was another recording")
+
     def test_what_goes_wrong(self):
         self.assertEqual(self.until(self.measure(1, self.file("bad.ts")), "failed")["problem"], "ValueError: no picture")
         self.assertIn("doesn't see", self.ask("POST", "/jobs", {"id": 1, "file": "/none.ts"})[1]["error"])

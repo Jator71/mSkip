@@ -41,6 +41,8 @@ def run(video: str, folder: Path) -> None:
     from pycommflag import neural, processor
     from pycommflag.options import get_options
 
+    from .clues import clues
+
     opts = get_options().parse_args(["-f", video, "-q", "--no-download"])
     log = str(folder / FEATURES)
     # The same steps as its own command, which only keeps the breaks.
@@ -57,6 +59,7 @@ def run(video: str, folder: Path) -> None:
     }
     (folder / CHANCES).write_text(json.dumps(answer))
     logo(folder)
+    clues(folder)
 
 
 if __name__ == "__main__":
