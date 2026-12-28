@@ -3,11 +3,12 @@ import os
 import sys
 from pathlib import Path
 
-from . import find, lessons, measure, score, serve
+from . import VERSION, find, lessons, measure, score, serve
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog="mskip", description="Will find commercials in recordings and learn from corrections. So far it prepares that.")
+    parser.add_argument("--version", action="version", version=f"mSkip {VERSION}")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("export-script", help="print the script that reads the lessons inside mHub's container")
     commands.add_parser("save-lessons", help="save what that script printed, from standard input")

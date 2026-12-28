@@ -5,6 +5,9 @@ The programs don't vote. One that missed the breaks looks the same as one that s
 on a recording would take away what the third got right. The other two only count where pycommflag can't tell.
 After the guide time of something that may run over, two of the three have to agree, because there may still be show.
 
+In a live event the channel's logo is there all the time, except in breaks. So where it is gone for long, it is halftime,
+with a studio between the commercials, or the event is over.
+
 A model that weighed everything second by second was tried first. It did worse on shows it hadn't seen than these few
 rules, because there are too few corrected recordings to learn that much from (2026-12-27). So only how far shows are
 from their guide times is learned, from the lessons on the server each time, and nothing of it gets into this repository.
@@ -23,28 +26,69 @@ LONG = 2.5 * 3600
 NEAR = 60.0
 # mHub records 3 minutes more than the guide says. Whoever asks for much more expects the show to run over.
 EXTRA = 600.0
+# A show that starts or ends further than this from its guide time says something about the one before it, or about a game
+# that ran over, and nothing about the next recording.
+USUAL = 120.0
 FEW = 3  # with fewer lessons than this, shows are taken to keep to the guide times
+SHOWN = 10.0  # pycommflag also sees a logo for moments where there is none
+BACK = 30.0  # when the logo is back only this long, it is still the same pause
+PAUSE = 300.0  # longer than the breaks within the play
+# Between the last commercials and the leftovers is mostly the end of the credits, or an announcement.
+GAP = 45.0
 
 
-def leading(recording: Recording) -> list[Break]:
-    """pycommflag's breaks. One that was cut at its limit goes on as long as another program's break does."""
+def pauses(recording: Recording) -> list[Break]:
+    """Where the logo is gone for long in an event that has begun. Shows are often without it for minutes, so there it says nothing."""
+    if not recording.logo or not may_pause(recording):
+        return []
+    out: list[Break] = []
+    gone = 0.0
+    for shown, hidden in [*(run for run in recording.logo if run[1] - run[0] >= SHOWN), [recording.length, recording.length]]:
+        # Only what is long by itself is joined, because two ordinary breaks can come close together near the end of a game.
+        if shown - gone >= PAUSE and gone > recording.show[0]:
+            if out and gone - out[-1][1] <= BACK:
+                out[-1][1] = shown
+            else:
+                out.append([gone, shown])
+        gone = hidden
+    # The logo may also be missed. When no program has a break there, there is nothing to go by.
+    return [[a, b] for a, b in out if any(x < b and y > a for program in PROGRAMS for x, y in recording.found.get(program, []))]
+
+
+def _paused(recording: Recording, pause: Break) -> Break:
+    """What to mark of a pause. The logo comes back some time after the play, so it ends with the last break in it."""
+    a, b = pause
+    if b > recording.show[1]:
+        return [a, recording.length]
+    ends = [y for program in ("pycommflag", "comskip") for x, y in recording.found.get(program, []) if a < y <= b + EDGE and not (program == "pycommflag" and _cut([x, y]))]
+    return [a, max(ends, default=b)]
+
+
+def _cut(found: Break) -> bool:
+    return found[1] - found[0] >= LIMIT - 0.5
+
+
+def leading(recording: Recording, known: list[Break]) -> list[Break]:
+    """pycommflag's breaks. One that was cut at its limit goes on as long as another program's break does, unless the logo says how long."""
     others = [b for program in PROGRAMS if program != "pycommflag" for b in recording.found.get(program, [])]
     whole = []
     for start, end in recording.found["pycommflag"]:
-        if end - start >= LIMIT - 0.5:
+        if _cut([start, end]) and not any(a <= end and start <= b for a, b in known):
             end = max([end, *(b for a, b in others if a < end < b)])
         whole.append([start, end])
     return tidy(whole, recording.length)
 
 
 def shifts(lessons: list[Recording]) -> tuple[float, float]:
-    """How many seconds after their guide times shows really start and end, going by the corrections."""
+    """How many seconds after their guide times shows really start and end, going by the corrections. An overrun teaches nothing."""
     starts = [r.right[0][1] - r.show[0] for r in lessons if r.right and r.show[0] > EDGE and r.right[0][0] <= EDGE]
     ends = [r.right[-1][0] - r.show[1] for r in lessons if r.right and r.show[1] < r.length - EDGE and r.right[-1][1] >= r.length - EDGE]
-    return tuple(median(found) if len(found) >= FEW else 0.0 for found in (starts, ends))
+    usual = ([late for late in found if abs(late) <= USUAL] for found in (starts, ends))
+    return tuple(median(found) if len(found) >= FEW else 0.0 for found in usual)
 
 
-def _long(recording: Recording) -> bool:
+def may_pause(recording: Recording) -> bool:
+    """Whether it is long enough for a live event, which can have a halftime and run over."""
     return recording.show[1] - recording.show[0] >= LONG
 
 
@@ -56,16 +100,20 @@ def _seen(recording: Recording, at: float) -> bool:
 def find(recording: Recording, shift: tuple[float, float]) -> list[Break]:
     """Needs pycommflag's breaks. Without another program's, it is as if that one had found nothing."""
     start, stop = recording.show
-    breaks = leading(recording)
-    if start > 0 and (not _long(recording) or _seen(recording, start)):
+    away = pauses(recording)
+    breaks = [*leading(recording, away), *(_paused(recording, pause) for pause in away)]
+    if start > 0 and (not may_pause(recording) or _seen(recording, start)):
         breaks.append([0.0, start + shift[0]])
     if stop < recording.length:
-        if _long(recording) or recording.length - stop > EXTRA:
+        if may_pause(recording) or recording.length - stop > EXTRA:
             # A break near the guide time proves nothing: a game has breaks until it is over.
             both = agreed([tidy(recording.found.get(program, []), recording.length) for program in PROGRAMS], 2)
             breaks += [[max(a, stop), b] for a, b in both if b > stop]
         else:
             breaks.append([stop + shift[1], recording.length])
+            breaks = tidy(breaks, recording.length)
+            if len(breaks) > 1 and breaks[-1][0] - breaks[-2][1] <= GAP:
+                breaks[-2:] = [[breaks[-2][0], breaks[-1][1]]]
     return tidy(breaks, recording.length)
 
 

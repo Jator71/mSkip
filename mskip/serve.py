@@ -19,7 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from queue import Queue
 
-from . import find, lessons, measure
+from . import VERSION, find, lessons, measure
 from .lessons import Recording
 
 API = 1
@@ -117,6 +117,7 @@ class Service:
                 lessons.save(self.data, text)
         # Its own measurement, so it needs no answer from pycommflag in mHub.
         recording.found["pycommflag"] = kept["breaks"]
+        measure.add_logo(self.data, recording)
         teachers = find.others(recording, lessons.corrected(recordings, unclear))
         breaks = find.find(recording, find.shifts(teachers))
         measure.say(f"{recording.file}: {len(breaks)} breaks, learned from {len(teachers)} recordings")
@@ -148,7 +149,7 @@ def server(service: Service, port: int) -> ThreadingHTTPServer:
             try:
                 match self.command, self.path:
                     case "GET", "/version":
-                        body = {"application": "mskip", "api": API}
+                        body = {"application": "mskip", "api": API, "version": VERSION}
                     case "POST", "/jobs":
                         body = service.add(self._asked())
                     case "POST", "/find":
@@ -185,5 +186,5 @@ def serve(data: Path) -> None:
     data.mkdir(parents=True, exist_ok=True)
     port = int(os.environ.get("PORT", PORT))
     with server(Service(data), port) as answering:
-        measure.say(f"mSkip answers on port {port}")
+        measure.say(f"mSkip {VERSION} answers on port {port}")
         answering.serve_forever()

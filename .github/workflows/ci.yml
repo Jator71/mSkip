@@ -33,7 +33,7 @@ jobs:
           # The service, as the stack runs it. It keeps its own measurement, and finds with what mHub would send.
           docker run -d --name mskip --init --read-only --tmpfs /tmp -p 127.0.0.1:8767:8767 -v "$PWD/service:/data" -v "$PWD/recordings:/recordings:ro" mskip:ci serve
           ask() { curl -sS --fail-with-body --retry 20 --retry-all-errors --retry-delay 1 "$@"; }
-          ask http://127.0.0.1:8767/version
+          ask http://127.0.0.1:8767/version | jq -e .version
           job=$(ask http://127.0.0.1:8767/jobs -d '{"id":1,"file":"/recordings/show.ts"}' | jq -r .id)
           for _ in $(seq 120); do state=$(ask "http://127.0.0.1:8767/jobs/$job"); case "$state" in *waiting*|*running*) sleep 5;; *) break;; esac; done
           echo "$state" | jq -e '.state == "done"'
@@ -47,5 +47,6 @@ jobs:
           own = [[float(x) for x in line.split()[:2]] for line in open("data/own.edl") if line.split()[2:] == ["3"]]
           assert len(answer["chances"]) == len(answer["times"]) > 280, len(answer["chances"])
           assert len(features["frames"]) > 8900
+          assert isinstance(json.load(open("data/measurements/mhub-1/logo.json")), list)
           assert len(own) == len(answer["breaks"]) and all(abs(a - b) < 0.1 for x, y in zip(own, answer["breaks"]) for a, b in zip(x, y)), (own, answer["breaks"])
           CHECK

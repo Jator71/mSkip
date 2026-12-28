@@ -9,7 +9,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from .breaks import tidy
-from .firstpass import CHANCES
+from .find import may_pause
+from .firstpass import CHANCES, FEATURES, LOGO, logo
 from .lessons import Recording
 
 AT_ONCE = 2  # pycommflag keeps only one to three processors busy, but one recording can take over 4 GB of memory
@@ -31,11 +32,19 @@ def measured(data: Path, recording: Recording) -> dict | None:
 
 
 def complete(data: Path, recordings: list[Recording]) -> list[Recording]:
-    """Adds pycommflag's breaks where mHub has none from it, because the measurements have the same ones."""
+    """Adds what only the measurements have: the logo, and pycommflag's breaks where mHub has none from it."""
     for recording in recordings:
-        if "pycommflag" not in recording.found and (kept := measured(data, recording)):
-            recording.found["pycommflag"] = tidy(kept["breaks"], recording.length)
+        if kept := measured(data, recording):
+            recording.found.setdefault("pycommflag", tidy(kept["breaks"], recording.length))
+            add_logo(data, recording)
     return recordings
+
+
+def add_logo(data: Path, recording: Recording) -> None:
+    """Only for what has use for it, because older measurements have to be read whole for this once."""
+    kept = folder(data, recording)
+    if may_pause(recording) and any((kept / name).exists() for name in (LOGO, FEATURES)):
+        recording.logo = logo(kept)
 
 
 def waiting(data: Path, recordings: list[Recording]) -> list[Recording]:

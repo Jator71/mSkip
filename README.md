@@ -6,7 +6,7 @@ mSkip will find the commercials in recordings made by [mHub](https://github.com/
 
 - **Lessons:** it reads from mHub which recordings you corrected, and what each program had found in them.
 - **Score:** it compares every program, and simple ways to combine them, with your corrections. mSkip has to beat these.
-- **Finding:** it marks what pycommflag found, and what is outside the guide times. The other two programs only count where a break reaches the longest that pycommflag allows, to see how far it goes on. From your corrections it learns how long after those times shows really start and end, and in the score it is tested only on shows it hasn't learned from. Long events often run over, and so does what is recorded much longer than the guide says. There, two of the three programs have to agree on what is marked after the guide time.
+- **Finding:** it marks what pycommflag found, and what is outside the guide times. The other two programs only count where a break reaches the longest that pycommflag allows, to see how far it goes on. From your corrections it learns how long after those times shows really start and end, and in the score it is tested only on shows it hasn't learned from. Long events often run over, and so does what is recorded much longer than the guide says. There, two of the three programs have to agree on what is marked after the guide time. In events of two and a half hours or more, it also looks for the channel's logo: where that is gone for five minutes or longer, it is halftime, with the studio between the commercials, or the event is over.
 - **Measurements:** it measures picture and sound once per recording with [pycommflag](https://github.com/b-pass/pycommflag) and keeps the result, so new ideas can be tried in seconds, also after the recording is deleted.
 
 mSkip only reads your recordings, and changes nothing in mHub.
@@ -29,7 +29,7 @@ You need Docker on the server that runs mHub 0.29.0 or later. The examples keep 
 
 3. In mHub, under **Settings > Commercials**, tick **Also send recordings to mSkip** and click **Save**. mHub checks right away whether it answers. **Library > Settings > Ad detector** then shows mSkip beside the other programs, and older recordings can be sent from there.
 
-To update it, build the image again and update the stack.
+To update it, build the image again and update the stack. `docker logs mskip` shows the version that runs, and so does `http://127.0.0.1:8767/version` on the server.
 
 mHub sends each recording when it has finished, one after the other. mSkip measures it, which takes about as long as pycommflag does, and then gets your corrections and what the other programs found by then. It doesn't wait for one that hasn't answered: then it finds the breaks without it. Of pycommflag it needs no answer, because it measures that itself.
 

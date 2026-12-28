@@ -1,4 +1,5 @@
 import contextlib
+import gzip
 import io
 import json
 import shutil
@@ -9,7 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 from mskip import measure
-from mskip.firstpass import CHANCES
+from mskip.firstpass import CHANCES, FEATURES, logo
 from mskip.lessons import Recording
 
 
@@ -91,6 +92,23 @@ class Measure(unittest.TestCase):
         self.assertEqual([r.found for r in measure.complete(self.data, [moved, other])], [{"pycommflag": []}, {}])
         self.run_all([other], program)
         self.assertEqual(measure.measured(self.data, other)["file"], other.file)
+
+    def test_the_logo_from_older_measurements(self):
+        event, short, none = self.recording(1), self.recording(2), self.recording(3)
+        event.show = none.show = [0, 10800]
+        for recording, found in (event, [[1, 2]]), (short, [[1, 2]]), (none, None):
+            kept = measure.folder(self.data, recording)
+            kept.mkdir(parents=True)
+            write([recording.file, str(kept)])
+            frames = [[False, at / 2, 0.5] for at in range(10)]
+            for i in (2, 3, 4, 9):
+                frames[i][0] = True
+            with gzip.open(kept / FEATURES, "wt") as file:
+                json.dump({"frames_header": ["logo_present", "time", "diff"], "frames": frames, "logo": found}, file)
+        measure.complete(self.data, [event, short, none])
+        self.assertEqual([r.logo for r in (event, short, none)], [[[1.0, 2.5], [4.5, 4.5]], None, []], "not read where nothing needs it")
+        (measure.folder(self.data, event) / FEATURES).unlink()
+        self.assertEqual(logo(measure.folder(self.data, event)), [[1.0, 2.5], [4.5, 4.5]], "kept")
 
     def test_the_service_was_faster(self):
         recording = self.recording(1)

@@ -26,6 +26,7 @@ class Recording:
     show: Break  # when the show itself runs by the guide, in seconds of the recording
     right: list[Break] | None  # as corrected, or None
     found: dict[str, list[Break]]  # by program
+    logo: list[Break] | None = None  # when the channel's logo is in the picture, or None when that isn't known
 
 
 def _recording(row: dict) -> Recording:
