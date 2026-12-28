@@ -11,6 +11,7 @@ mSkip will be the commercial scanner for mHub (part of the mSuite apps), one tha
 - A new version is only used if it scores better on corrected recordings it hasn't learned from.
 - A later release also scans the recordings of Channels DVR, Jellyfin and Emby, also without mHub (Jay, 2026-12-27). So mHub is one source of recordings among others: only `mhub-export.js`, `lessons.py` and `serve.py` may know it.
 - mSkip only reads recordings and mHub's database.
+- CI publishes the image from `main` for the owner's Portainer, as `latest` and as its version, and it stays private (Jay, 2026-12-27). A workflow of a public repository would create it public, for good, so the owner created it by hand and `docker/publish.sh` checks that before it uploads. Never add the label `org.opencontainers.image.source`: it would link the image to this repository and its access. Others build it themselves, so `docker/stack.yml` and the README stay as they are.
 
 ## Map
 - `mskip/breaks.py`: calculating with breaks. `compare` has to count like `compare` in mHub's `src/learning.ts`.
