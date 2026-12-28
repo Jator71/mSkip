@@ -13,7 +13,7 @@ from pathlib import Path
 from subprocess import Popen
 from unittest import mock
 
-from mskip import lessons, serve
+from mskip import VERSION, lessons, serve
 
 # Stands in for the first pass: a file named slow takes long, and a bad one fails.
 PASS = """
@@ -77,7 +77,7 @@ class Serve(unittest.TestCase):
 
     def test_measures_once_and_finds(self):
         file = self.file("a.ts")
-        self.assertEqual(self.ask("GET", "/version"), (200, {"application": "mskip", "api": 1}))
+        self.assertEqual(self.ask("GET", "/version"), (200, {"application": "mskip", "api": 1, "version": VERSION}))
         recordings = [row(1, "New", file, livetv=[[600, 760]]), *(row(id, f"Show {id}", "", [[0, 80], [1870, 1920]]) for id in (2, 3, 4, 5)), row(6, "New", "", [[0, 500]])]
         asked = {"id": 1, "lessons": {"format": 1, "recordings": recordings}}
         self.assertEqual(self.ask("POST", "/find", asked)[0], 409, "not measured yet")

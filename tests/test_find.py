@@ -7,9 +7,9 @@ from mskip.score import MSKIP, report
 MIDDLE = [[600, 750], [1200, 1400]]
 
 
-def show(id=1, title=None, guide=(60, 1860), length=1920, right=None, **found):
+def show(id=1, title=None, guide=(60, 1860), length=1920, right=None, logo=None, **found):
     found = {"pycommflag": MIDDLE, "livetv": MIDDLE, "comskip": [], **found}
-    return Recording(id=id, title=title or f"Show {id}", channel="A channel", station="", file="", deleted=False, length=length, show=list(guide), right=right, found=found)
+    return Recording(id=id, title=title or f"Show {id}", channel="A channel", station="", file="", deleted=False, length=length, show=list(guide), right=right, found=found, logo=logo)
 
 
 class Find(unittest.TestCase):
@@ -38,6 +38,34 @@ class Find(unittest.TestCase):
         found = dict(pycommflag=[*MIDDLE, [12640, 12700]], comskip=[[0, 30], [12640, 12700], [13900, 14400]], livetv=[[12650, 12700], [13800, 14390]])
         self.assertEqual(find(show(**event, **found), (20, 10)), [[0, 80], *MIDDLE, [12640, 12700], [13900, 14390]])
 
+    def test_halftime_is_where_the_logo_is_gone(self):
+        event = dict(guide=(60, 12660), length=12660, comskip=[[5500, 5700]])
+        halftime = dict(pycommflag=[[0, 80], [600, 750], [5010, 5150], [5500, 5710]], livetv=[[5000, 5900]])
+        play = [[80, 600], [750, 5000]]
+        self.assertEqual(find(show(**event, **halftime, logo=[*play, [5800, 12660]]), (20, 0))[2:], [[5000, 5710]], "until the last break in it")
+        self.assertEqual(find(show(**event, **halftime, logo=[*play, [5250, 5268], [5520, 5538], [5800, 12660]]), (20, 0))[2:], [[5010, 5150], [5500, 5710]], "the parts are too short")
+        self.assertEqual(find(show(**event, **halftime, logo=[*play, [5200, 5204], [5800, 12660]]), (20, 0))[2:], [[5000, 5710]], "a moment of logo doesn't count")
+        self.assertEqual(find(show(**event, **{**halftime, "pycommflag": [[5010, 5375]]}, logo=[[80, 5000], [5800, 12660]]), (20, 0)), [[5000, 5700]], "not as far as the others say")
+        self.assertEqual(find(show(**event, **halftime, logo=[[60, 8000], [9000, 12660]]), (20, 0))[2:], [[5010, 5150], [5500, 5710]], "no program has a break where it is gone")
+        for logo in ([], None):
+            self.assertEqual(find(show(**event, **halftime, logo=logo), (20, 0))[2:], [[5010, 5150], [5500, 5710]], "no logo found, or not known")
+        self.assertEqual(find(show(length=1860, logo=[[80, 700], [1500, 1860]]), (20, 0)), [[0, 80], *MIDDLE], "an ordinary show can do without it")
+
+    def test_two_halves_of_halftime(self):
+        event = show(guide=(60, 12660), length=12660, pycommflag=[[5000, 5100]], livetv=[], comskip=[[5600, 5690]], logo=[[60, 5000], [5400, 5418], [5760, 12660]])
+        self.assertEqual(find(event, (0, 0)), [[5000, 5690]], "joined when both are long")
+        event.logo[2] = [5700, 12660]
+        self.assertEqual(find(event, (0, 0)), [[5000, 5100]], "ordinary breaks aren't")
+
+    def test_an_event_is_over_when_the_logo_stays_away(self):
+        event = dict(guide=(60, 12660), length=14400, pycommflag=[*MIDDLE, [12100, 12200]], comskip=[])
+        self.assertEqual(find(show(**event, logo=[[0, 12000]]), (0, 0)), [*MIDDLE, [12000, 14400]], "before the guide says")
+        self.assertEqual(find(show(**{**event, "comskip": [[13010, 13200]]}, logo=[[0, 13000], [14300, 14400]]), (0, 0)), [*MIDDLE, [12100, 12200], [13000, 14400]], "or after, also when the next show has the logo")
+
+    def test_a_short_gap_before_the_leftovers(self):
+        self.assertEqual(find(show(pycommflag=[[600, 750], [1700, 1830]]), (0, 0))[1:], [[600, 750], [1700, 1920]])
+        self.assertEqual(find(show(pycommflag=[[600, 750], [1700, 1800]]), (0, 0))[1:], [[600, 750], [1700, 1800], [1860, 1920]])
+
     def test_recorded_much_longer_because_it_may_run_over(self):
         self.assertEqual(find(show(length=1860 + 500), (0, 0))[-1], [1860, 2360])
         self.assertEqual(find(show(length=1860 + 1800), (0, 0)), [[0, 60], *MIDDLE])
@@ -46,6 +74,8 @@ class Find(unittest.TestCase):
         lessons = [show(id, right=[[0, 60 + late], *MIDDLE, [1860 + late / 2, 1920]]) for id, late in enumerate([10, 20, 60])]
         self.assertEqual(shifts(lessons), (20, 10))
         self.assertEqual(shifts([*lessons[:2], show(9, right=MIDDLE), show(8, right=[])]), (0, 0), "too few to learn from")
+        overruns = [show(id, right=[[0, 400], *MIDDLE, [1500, 1920]]) for id in range(10, 15)]
+        self.assertEqual(shifts([*lessons, *overruns]), (20, 10), "nothing to learn from an overrun")
 
     def test_never_learns_from_the_same_show(self):
         # The odd ones share a title. With them it would learn 50.
