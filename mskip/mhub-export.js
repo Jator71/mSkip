@@ -27,6 +27,8 @@ const recordings = rows.map((r) => {
   return {
     id: r.id, title: r.title, code: r.code, channel: r.channel, station: r.station_id ?? "", file: r.file, deleted: r.status === "deleted",
     start: r.start, stop: r.stop, started_at: r.started_at, length: r.length, jumps: JSON.parse(r.jumps ?? "[]"),
+    // Breaks the stream itself gives away, by a clock of its own or by cues.
+    marks: inOurTime(JSON.parse(r.ads_stream ?? "[]"), r.picture_at),
     right: right === null ? null : inOurTime(JSON.parse(right), r.picture_at), found: Object.fromEntries(Object.entries(found).map(([program, ads]) => [program, inOurTime(ads, r.picture_at)])),
   };
 });

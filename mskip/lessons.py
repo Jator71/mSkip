@@ -6,7 +6,7 @@ folder and never go into this repository.
 """
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .breaks import Break, tidy
@@ -27,6 +27,7 @@ class Recording:
     right: list[Break] | None  # as corrected, or None
     found: dict[str, list[Break]]  # by program
     logo: list[Break] | None = None  # when the channel's logo is in the picture, or None when that isn't known
+    marks: list[Break] = field(default_factory=list)  # breaks the stream itself gives away
 
 
 def _recording(row: dict) -> Recording:
@@ -35,7 +36,8 @@ def _recording(row: dict) -> Recording:
         id=int(row["id"]), title=row["title"], channel=row["channel"], station=row["station"], file=row["file"], deleted=bool(row["deleted"]),
         length=length, show=[(row["start"] - row["started_at"]) / 1000, (row["stop"] - row["started_at"]) / 1000],
         right=None if row["right"] is None else tidy(row["right"], length),
-        found={program: tidy(breaks, length) for program, breaks in row["found"].items()})
+        found={program: tidy(breaks, length) for program, breaks in row["found"].items()},
+        marks=tidy(row.get("marks", []), length))  # not from mHub before 0.37.1
 
 
 def read(text: str) -> list[Recording]:
