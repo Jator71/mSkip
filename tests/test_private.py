@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
-ALLOWED = {".py", ".js", ".md", ".txt", ".yml", ""}
+ALLOWED = {".py", ".js", ".md", ".txt", ".yml", ".sh", ""}
 
 
 class Private(unittest.TestCase):
