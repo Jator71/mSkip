@@ -22,7 +22,7 @@ from pathlib import Path
 file, folder = sys.argv[1:]
 if "slow" in file: time.sleep(60)
 if "bad" in file: sys.exit("ValueError: no picture")
-(Path(folder) / "chances.json").write_text(json.dumps({"file": file, "breaks": [[600, 750]]}))
+(Path(folder) / "chances.json").write_text(json.dumps({"file": file, "breaks": [[600, 750]], "times": [], "chances": []}))
 """
 
 

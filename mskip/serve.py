@@ -119,6 +119,7 @@ class Service:
                 lessons.save(self.data, text)
         # Its own measurement, so it needs no answer from pycommflag in mHub.
         recording.found["pycommflag"] = kept["breaks"]
+        recording.chances = list(zip(kept["times"], kept["chances"]))
         measure.add_logo(self.data, recording)
         teachers = find.others(recording, lessons.corrected(recordings, unclear))
         breaks = find.find(recording, find.shifts(teachers))
