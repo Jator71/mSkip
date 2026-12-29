@@ -28,6 +28,7 @@ class Recording:
     found: dict[str, list[Break]]  # by program
     logo: list[Break] | None = None  # when the channel's logo is in the picture, or None when that isn't known
     marks: list[Break] = field(default_factory=list)  # breaks the stream itself gives away
+    chances: list[tuple[float, float]] = field(default_factory=list)  # each second, and how much it looks like commercials to pycommflag's model
 
 
 def _recording(row: dict) -> Recording:

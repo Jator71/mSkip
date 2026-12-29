@@ -40,6 +40,7 @@ def complete(data: Path, recordings: list[Recording]) -> list[Recording]:
     for recording in recordings:
         if kept := measured(data, recording):
             recording.found.setdefault("pycommflag", tidy(kept["breaks"], recording.length))
+            recording.chances = list(zip(kept["times"], kept["chances"]))
             add_logo(data, recording)
     return recordings
 

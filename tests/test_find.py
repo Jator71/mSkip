@@ -7,9 +7,9 @@ from mskip.score import MSKIP, report
 MIDDLE = [[600, 750], [1200, 1400]]
 
 
-def show(id=1, title=None, guide=(60, 1860), length=1920, right=None, logo=None, marks=(), **found):
+def show(id=1, title=None, guide=(60, 1860), length=1920, right=None, logo=None, marks=(), chances=(), **found):
     found = {"pycommflag": MIDDLE, "livetv": MIDDLE, "comskip": [], **found}
-    return Recording(id=id, title=title or f"Show {id}", channel="A channel", station="", file="", deleted=False, length=length, show=list(guide), right=right, found=found, logo=logo, marks=marks)
+    return Recording(id=id, title=title or f"Show {id}", channel="A channel", station="", file="", deleted=False, length=length, show=list(guide), right=right, found=found, logo=logo, marks=marks, chances=list(chances))
 
 
 class Find(unittest.TestCase):
@@ -75,11 +75,32 @@ class Find(unittest.TestCase):
         def breaks(found, *marks):
             return find(show(**none, pycommflag=found, marks=marks), (0, 0))
         self.assertEqual(breaks([], [600, 720]), [[600, 720]], "no program has to see it")
-        self.assertEqual(breaks([[580, 725]], [600, 720]), [[600, 720]], "they are more exact")
+        self.assertEqual(breaks([[560, 725]], [600, 720]), [[600, 720]], "they are more exact, and what comes before is mostly the credits")
         self.assertEqual(breaks([[605, 715]], [600, 720]), [[600, 720]])
         self.assertEqual(breaks([[540, 780]], [600, 720]), [[540, 780]], "but a break may be longer")
         self.assertEqual(breaks([[605, 900]], [600, 720], [780, 900]), [[600, 900]])
         self.assertEqual(breaks([[300, 400]], [600, 720]), [[300, 400], [600, 720]])
+
+    def test_a_break_that_pycommflag_had_to_end(self):
+        def last(until, length=1920, breaks=([600, 965],), **more):
+            chances = [(at + 0.5, 0.9 if 600 <= at < until else 0.1) for at in range(length)]
+            return find(show(guide=(0, length), length=length, livetv=[], pycommflag=breaks, chances=chances, **more), (0, 0))[-1]
+        self.assertEqual(last(1200), [600, 1200.5], "the model still sees commercials")
+        self.assertEqual(last(1920), [600, 1920], "to the end of the recording")
+        self.assertEqual(last(965), [600, 965])
+        self.assertEqual(last(1200, comskip=[[900, 1300]]), [600, 1300], "or Comskip does")
+        self.assertEqual(last(1200, breaks=([600, 900],)), [600, 900], "it ended by itself")
+
+    def test_what_comskip_leaves_out_beside_a_break(self):
+        def found(comskip, chance=0.4):
+            chances = [(at + 0.5, chance) for at in range(1920)]
+            return find(show(guide=(0, 1920), livetv=[], pycommflag=[[600, 800]], comskip=[comskip], chances=chances), (0, 0))
+        self.assertEqual(found([620, 780]), [[620, 780]], "a promo, or the credits")
+        self.assertEqual(found([630, 755]), [[600, 800]], "commercials are as long as this")
+        self.assertEqual(found([620, 780], 0.9), [[600, 800]], "the model is sure of it")
+        self.assertEqual(found([670, 798]), [[600, 800]], "too much, and too little")
+        self.assertEqual(found([590, 820]), [[600, 800]], "only what is inside")
+        self.assertEqual(find(show(guide=(0, 1920), livetv=[], pycommflag=[[600, 800]], comskip=[[620, 780]]), (0, 0)), [[600, 800]], "nothing is known of the model")
 
     def test_the_show_begins_where_a_break_from_the_start_ends(self):
         def first(**found):

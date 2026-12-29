@@ -27,7 +27,7 @@ class Ran:
 
 
 def write(command, breaks=()):
-    (Path(command[-1]) / CHANCES).write_text(json.dumps({"file": command[-2], "breaks": list(breaks)}))
+    (Path(command[-1]) / CHANCES).write_text(json.dumps({"file": command[-2], "breaks": list(breaks), "times": [], "chances": []}))
 
 
 class Measure(unittest.TestCase):
@@ -121,7 +121,7 @@ class Measure(unittest.TestCase):
             id = int(Path(command[-2]).stem)
             asked.append((command[2], id))
             if command[2] == "mskip.firstpass":
-                (Path(command[-1]) / CHANCES).write_text(json.dumps({"file": command[-2], "breaks": [], "length": 600 if id == 2 else 10800}))
+                (Path(command[-1]) / CHANCES).write_text(json.dumps({"file": command[-2], "breaks": [], "times": [], "chances": [], "length": 600 if id == 2 else 10800}))
                 (Path(command[-1]) / LOGO).write_text(json.dumps([[5, 6]] if id == 3 else []))
             elif fails.pop() if fails else False:
                 return Ran(1, stdout="ValueError: no picture\n")

@@ -16,7 +16,8 @@ A model that weighed everything second by second was tried first. It did worse o
 rules, because there are too few corrected recordings to learn that much from (2026-12-27). So only how far shows are
 from their guide times is learned, from the lessons on the server each time, and nothing of it gets into this repository.
 """
-from statistics import median
+from bisect import bisect_left
+from statistics import fmean, median
 
 from .breaks import Break, agreed, tidy
 from .lessons import Recording
@@ -25,6 +26,8 @@ PROGRAMS = ["pycommflag", "livetv", "comskip"]
 EDGE = 5.0  # a break this close to the start or end of the recording reaches it
 # pycommflag ends every break after 365 seconds, whatever comes next. So there it doesn't say that the show goes on.
 LIMIT = 365.0
+# So there its model decides, second by second. It goes on for as long as this many of them look more like commercials than not.
+GOES_ON = 20
 # Something planned for this long is mostly a live event, and those run over.
 LONG = 2.5 * 3600
 NEAR = 60.0
@@ -41,8 +44,15 @@ PAUSE = 300.0  # longer than the breaks within the play
 GAP = 45.0
 # A break that a program begins or ends this close to a mark is the same one, seen less exactly. It may go on after the mark
 # with a card of the channel's own, so there it takes less.
-BEFORE_MARK = 30.0
+BEFORE_MARK = 45.0
 AFTER_MARK = 10.0
+# pycommflag often takes a promo or the credits beside a break along. Comskip then has the exact edge, but it also leaves out
+# whole commercials. So its edge only counts where what it leaves out is of no length that commercials have, and where the
+# model isn't sure of it either.
+LEFT_OUT = (5.0, 60.0)
+SPOT = 15.0
+OFF_SPOT = 1.5
+SURE = 0.75
 
 
 def pauses(recording: Recording) -> list[Break]:
@@ -76,13 +86,49 @@ def _cut(found: Break) -> bool:
     return found[1] - found[0] >= LIMIT - 0.5
 
 
+def _goes_on(recording: Recording, end: float) -> float:
+    """How far a break really goes that pycommflag had to end."""
+    chances = [chance for _, chance in recording.chances]
+    first = i = bisect_left(recording.chances, (end, 0.0))
+    while i + GOES_ON <= len(chances) and fmean(chances[i:i + GOES_ON]) >= 0.5:
+        i += 1
+    if i == first:
+        return end
+    while i < len(chances) and chances[i] >= 0.5:
+        i += 1
+    return recording.chances[i][0] if i < len(chances) else recording.length
+
+
+def _extra(recording: Recording, start: float, end: float) -> bool:
+    """Whether this part at the edge of a break is only pycommflag's, and no commercial."""
+    if not LEFT_OUT[0] <= end - start <= LEFT_OUT[1] or abs((end - start + SPOT / 2) % SPOT - SPOT / 2) < OFF_SPOT:
+        return False
+    seconds = [chance for at, chance in recording.chances if start <= at < end]
+    return bool(seconds) and fmean(seconds) < SURE
+
+
+def exact(recording: Recording, breaks: list[Break]) -> list[Break]:
+    """The breaks without what Comskip leaves out at their edges, where that is no commercial."""
+    out = []
+    for start, end in breaks:
+        inside = [b for b in recording.found.get("comskip", []) if b[0] < end and b[1] > start]
+        if inside:
+            first, last = inside[0][0], inside[-1][1]
+            if _extra(recording, start, first):
+                start = first
+            if _extra(recording, last, end):
+                end = last
+        out.append([start, end])
+    return out
+
+
 def leading(recording: Recording, known: list[Break]) -> list[Break]:
     """pycommflag's breaks. One that was cut at its limit goes on as long as another program's break does, unless the logo says how long."""
     others = [b for program in PROGRAMS if program != "pycommflag" for b in recording.found.get(program, [])]
     whole = []
     for start, end in recording.found["pycommflag"]:
         if _cut([start, end]) and not any(a <= end and start <= b for a, b in known):
-            end = max([end, *(b for a, b in others if a < end < b)])
+            end = max([_goes_on(recording, end), *(b for a, b in others if a < end < b)])
         whole.append([start, end])
     return tidy(whole, recording.length)
 
@@ -131,7 +177,7 @@ def find(recording: Recording, shift: tuple[float, float]) -> list[Break]:
     """Needs pycommflag's breaks. Without another program's, it is as if that one had found nothing."""
     start, stop = recording.show
     away = pauses(recording)
-    breaks = [*marked(recording, leading(recording, away)), *(_paused(recording, pause) for pause in away)]
+    breaks = [*marked(recording, exact(recording, leading(recording, away))), *(_paused(recording, pause) for pause in away)]
     if start > 0 and not may_pause(recording):
         breaks.append([0.0, _begins(recording, shift[0])])
     elif start > 0 and _seen(recording, start):
