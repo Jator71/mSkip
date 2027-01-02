@@ -68,6 +68,7 @@ class Find(unittest.TestCase):
         self.assertEqual(found(), [*MIDDLE, late], "nothing else is near")
         self.assertEqual(found(comskip=[[1600, 1720], late]), [*MIDDLE, late], "too soon after another break")
         self.assertEqual(found(comskip=[[3000, 3030]]), MIDDLE, "too short")
+        self.assertEqual(found(pycommflag=[], guide=(60, 3900)), [[0, 60], [3900, 4000]], "no other break than the leftovers, so maybe a channel without any")
         self.assertEqual(found(comskip=[[100, 220], [3800, 3920]]), MIDDLE, "too close to the start and the end")
         self.assertEqual(found(marks=[[700, 750]]), MIDDLE, "the channel gives its breaks away")
         self.assertEqual(found(guide=(0, 12000), length=12000), MIDDLE, "not in an event")

@@ -147,9 +147,9 @@ def leading(recording: Recording, known: list[Break]) -> list[Break]:
 def alone(recording: Recording, breaks: list[Break]) -> list[Break]:
     """
     Comskip's breaks that are far from all others. A channel that gives its breaks away has no more than those, and in an
-    event the logo says more.
+    event the logo says more. Without any other break within the recording, the channel may have none at all.
     """
-    if recording.marks or may_pause(recording):
+    if recording.marks or may_pause(recording) or not any(a > EDGE and b < recording.length - EDGE for a, b in breaks):
         return []
     return [
         [a, b] for a, b in recording.found.get("comskip", [])
