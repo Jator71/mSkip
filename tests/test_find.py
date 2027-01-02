@@ -55,7 +55,22 @@ class Find(unittest.TestCase):
         event = show(guide=(60, 12660), length=12660, pycommflag=[[5000, 5100]], livetv=[], comskip=[[5600, 5690]], logo=[[60, 5000], [5400, 5418], [5760, 12660]])
         self.assertEqual(find(event, (0, 0)), [[5000, 5690]], "joined when both are long")
         event.logo[2] = [5700, 12660]
+        self.assertEqual(find(event, (0, 0)), [[5000, 5690]], "also when the logo flashed up in the middle of it")
+        event.logo[1] = [5400, 5425]
+        self.assertEqual(find(event, (0, 0)), [[5000, 5100]], "but not when it was back for longer")
+        event.logo[1:] = [[5290, 5308], [5600, 12660]]
         self.assertEqual(find(event, (0, 0)), [[5000, 5100]], "ordinary breaks aren't")
+
+    def test_what_only_comskip_has(self):
+        late = [3000, 3120]
+        def found(**more):
+            return find(show(**{"guide": (0, 4000), "length": 4000, "livetv": [], "comskip": [late], **more}), (0, 0))
+        self.assertEqual(found(), [*MIDDLE, late], "nothing else is near")
+        self.assertEqual(found(comskip=[[1600, 1720], late]), [*MIDDLE, late], "too soon after another break")
+        self.assertEqual(found(comskip=[[3000, 3030]]), MIDDLE, "too short")
+        self.assertEqual(found(comskip=[[100, 220], [3800, 3920]]), MIDDLE, "too close to the start and the end")
+        self.assertEqual(found(marks=[[700, 750]]), MIDDLE, "the channel gives its breaks away")
+        self.assertEqual(found(guide=(0, 12000), length=12000), MIDDLE, "not in an event")
 
     def test_an_event_is_over_when_the_logo_stays_away(self):
         event = dict(guide=(60, 12660), length=14400, pycommflag=[*MIDDLE, [12100, 12200]], comskip=[])

@@ -9,6 +9,8 @@ retired LiveTV Ad Detector, new recordings only have pycommflag and Comskip, so 
 In a live event the channel's logo is there all the time, except in breaks. So where it is gone for long, it is halftime,
 with a studio between the commercials, or the event is over.
 
+Comskip's breaks only count by themselves where nothing else is near. Everywhere else what only Comskip has was mostly show.
+
 Some internet channels put their commercials in from elsewhere, and the stream's clock shows it. mHub reads those marks.
 They are breaks for certain, whatever the programs say, but not always whole ones: the channel may go on with a card of its own.
 
@@ -40,6 +42,9 @@ FEW = 3  # with fewer lessons than this, shows are taken to keep to the guide ti
 SHOWN = 10.0  # pycommflag also sees a logo for moments where there is none
 BACK = 30.0  # when the logo is back only this long, it is still the same pause
 PAUSE = 300.0  # longer than the breaks within the play
+# A shorter part beside a pause belongs to it when the logo only flashed up in between, as in a preview of the second half.
+FLASH = 20.0
+PART = 120.0
 # Between the last commercials and the leftovers is mostly the end of the credits, or an announcement.
 GAP = 45.0
 # A break that a program begins or ends this close to a mark is the same one, seen less exactly. It may go on after the mark
@@ -53,22 +58,28 @@ LEFT_OUT = (5.0, 60.0)
 SPOT = 15.0
 OFF_SPOT = 1.5
 SURE = 0.75
+# On some channels pycommflag misses most breaks, and Comskip has them. What only Comskip has is right where the show would
+# otherwise go on without a break for this long before and after. Closer to another break it was mostly wrong.
+ALONE = 270.0
+A_BREAK = 60.0
 
 
 def pauses(recording: Recording) -> list[Break]:
     """Where the logo is gone for long in an event that has begun. Shows are often without it for minutes, so there it says nothing."""
     if not recording.logo or not may_pause(recording):
         return []
-    out: list[Break] = []
+    parts: list[Break] = []
     gone = 0.0
     for shown, hidden in [*(run for run in recording.logo if run[1] - run[0] >= SHOWN), [recording.length, recording.length]]:
-        # Only what is long by itself is joined, because two ordinary breaks can come close together near the end of a game.
-        if shown - gone >= PAUSE and gone > recording.show[0]:
-            if out and gone - out[-1][1] <= BACK:
-                out[-1][1] = shown
+        if shown - gone >= PART and gone > recording.show[0]:
+            # One of them has to be long by itself, because two ordinary breaks can come close together near the end of a game.
+            long = [b - a >= PAUSE for a, b in (*parts[-1:], [gone, shown])]
+            if parts and any(long) and gone - parts[-1][1] <= (BACK if all(long) else FLASH):
+                parts[-1][1] = shown
             else:
-                out.append([gone, shown])
+                parts.append([gone, shown])
         gone = hidden
+    out = [part for part in parts if part[1] - part[0] >= PAUSE]
     # The logo may also be missed. When no program has a break there, there is nothing to go by.
     return [[a, b] for a, b in out if any(x < b and y > a for program in PROGRAMS for x, y in recording.found.get(program, []))]
 
@@ -133,6 +144,19 @@ def leading(recording: Recording, known: list[Break]) -> list[Break]:
     return tidy(whole, recording.length)
 
 
+def alone(recording: Recording, breaks: list[Break]) -> list[Break]:
+    """
+    Comskip's breaks that are far from all others. A channel that gives its breaks away has no more than those, and in an
+    event the logo says more.
+    """
+    if recording.marks or may_pause(recording):
+        return []
+    return [
+        [a, b] for a, b in recording.found.get("comskip", [])
+        if b - a >= A_BREAK and a >= ALONE and b <= recording.length - ALONE and all(y + ALONE <= a or x - ALONE >= b for x, y in breaks)
+    ]
+
+
 def marked(recording: Recording, breaks: list[Break]) -> list[Break]:
     """The breaks with the channel's marks in them, and with their exact times where a break begins or ends near one."""
     out = [list(mark) for mark in recording.marks]
@@ -192,7 +216,8 @@ def find(recording: Recording, shift: tuple[float, float]) -> list[Break]:
             breaks = tidy(breaks, recording.length)
             if len(breaks) > 1 and breaks[-1][0] - breaks[-2][1] <= GAP:
                 breaks[-2:] = [[breaks[-2][0], breaks[-1][1]]]
-    return tidy(breaks, recording.length)
+    breaks = tidy(breaks, recording.length)
+    return tidy([*breaks, *alone(recording, breaks)], recording.length)
 
 
 def others(recording: Recording, lessons: list[Recording]) -> list[Recording]:
